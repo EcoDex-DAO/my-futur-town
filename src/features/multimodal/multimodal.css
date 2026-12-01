@@ -41,6 +41,17 @@
 .multimodal-comparison table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
 .multimodal-comparison th, .multimodal-comparison td { padding: 7px; border-bottom: 1px solid #dbe2d9; text-align: left; }
 .parking-map-note { position: absolute; z-index: 2; left: 16px; top: 16px; max-width: min(360px, calc(100% - 90px)); margin: 0; padding: 8px 10px; background: #fff; color: #203c34; border: 1px solid #dbe2d9; border-radius: 6px; font-size: 12px; pointer-events: none; }
+.traffic-panel { margin: 20px 0; padding: 14px; border: 1px solid #b9cdbf; border-radius: 8px; background: #f7faf7; }
+.traffic-table-wrap { overflow-x: auto; }
+.traffic-panel table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.traffic-panel th, .traffic-panel td { padding: 6px; border-bottom: 1px solid #dbe2d9; text-align: left; }
+.traffic-panel td input { width: 72px; min-height: 36px; }
+.traffic-chart { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; height: 130px; padding-top: 8px; border-bottom: 1px solid #49645a; }
+.traffic-bar { position: relative; min-width: 0; height: 100%; }
+.traffic-track { position: absolute; inset: 0 0 17px; }
+.traffic-track span { position: absolute; bottom: 0; left: 0; right: 0; background: #007d73; }
+.traffic-bar small { position: absolute; bottom: 0; left: 0; height: 17px; font-size: 10px; color: #203c34; }
+.traffic-endpoint { display: grid; place-items: center; width: 25px; height: 25px; background: #fff; border: 2px solid #005e59; border-radius: 50%; color: #005e59; font-weight: 700; }
 @media (max-width: 760px) {
   .sidebar.panel-multimodal:not(.panel-bus):not(.panel-layers):not(.panel-bilan) { top: 76px; right: 8px; bottom: 8px; width: min(370px, calc(100vw - 16px)); }
 }
