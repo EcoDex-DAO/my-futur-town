@@ -1,7 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus } from "./roundabout";
 
 describe("giratoire fictif", () => {
+  it("sépare les mouvements des anciennes destinations et conserve les soldes inconnus", () => {
+    const model = newRoundabout();
+    const [a, b, c] = model.branches;
+    a.volume = "100"; b.volume = "200"; c.volume = "0";
+    a.destinations = { [b.id]: "99" };
+    a.movements = { [b.id]: "33.3", [c.id]: "66.7" };
+    b.movements = { [a.id]: "40", [c.id]: "60" };
+    expect(movementOutgoing(model, b.id)).toBeCloseTo(33.3);
+    expect(movementOutgoing(model, c.id)).toBeCloseTo(186.7);
+    b.movements[c.id] = "";
+    expect(movementOutgoing(model, c.id)).toBeNull();
+    expect(movementStatus(b, model.branches)).toBe("valid");
+    b.movements[c.id] = "61";
+    expect(movementStatus(b, model.branches)).toBe("invalid");
+    expect(movementOutgoing(model, c.id)).toBeNull();
+    const restored = readRoundabout(JSON.stringify(model));
+    expect(restored.branches[0].destinations[b.id]).toBe("99");
+    expect(restored.branches[0].movements?.[b.id]).toBe("33.3");
+  });
+  it("reprend les anciens profils et enregistre indépendamment un profil de mouvement partiel", () => {
+    const old = newRoundabout();
+    const [a, b] = old.branches;
+    a.users.travail = "42";
+    a.destinations[b.id] = "17";
+    a.profiles.travail.lundi[0] = "9";
+    const legacy = JSON.stringify(old);
+    const restored = readRoundabout(legacy);
+    restored.branches[0].movementProfiles = { [b.id]: { shares: ["1", ...Array(11).fill("")], source: "hypothèse" } };
+    const saved = readRoundabout(JSON.stringify(restored));
+    expect(saved.branches[0].users.travail).toBe("42");
+    expect(saved.branches[0].destinations[b.id]).toBe("17");
+    expect(saved.branches[0].profiles.travail.lundi[0]).toBe("9");
+    expect(saved.branches[0].movementProfiles?.[b.id].shares[1]).toBe("");
+    expect(sumPercent(saved.branches[0].movementProfiles![b.id].shares)).toBe("unknown");
+    expect(() => readRoundabout(JSON.stringify({ ...saved, branches: [{ ...saved.branches[0], movementProfiles: { [b.id]: { shares: ["1"], source: "hypothèse" } } }, ...saved.branches.slice(1)] }))).toThrow();
+  });
   it("propose des profils exploratoires par tranche de deux heures totalisant 100 %", () => {
     for (const day of ["lundi", "samedi", "dimanche"] as const) {
       const p = defaultProfile(day);
