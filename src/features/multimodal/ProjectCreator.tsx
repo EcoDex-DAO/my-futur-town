@@ -9,6 +9,7 @@ import { ParkingReference } from "./ParkingReference";
 import { AccessReferences } from "./AccessReferences";
 import { TresumsWays } from "./TresumsWays";
 import { TrafficPanel } from "./TrafficPanel";
+import { RoundaboutPanel } from "./RoundaboutPanel";
 import { segmentHit } from "./segment-insertion";
 import { showSegmentPreview } from "./segment-preview";
 import { surveyMarker } from "./survey-marker";
@@ -28,6 +29,10 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
   const [accessEditing, setAccessEditing] = useState(false);
   const onAccessEditingChange = useCallback((editing: boolean) => setAccessEditing(editing), []);
   const [trafficEditing, setTrafficEditing] = useState(false);
+  const [roundaboutEditing, setRoundaboutEditing] = useState(false);
+  const [exampleEditing, setExampleEditing] = useState(false);
+  const onExampleEditingChange = useCallback((editing: boolean) => setExampleEditing(editing), []);
+  const onRoundaboutEditingChange = useCallback((editing: boolean) => setRoundaboutEditing(editing), []);
   const onTrafficEditingChange = useCallback((editing: boolean) => setTrafficEditing(editing), []);
   const [parcels, setParcels] = useState<Parcel[] | null>(null);
   const [parcelStatus, setParcelStatus] = useState("Chargement du cadastre…");
@@ -46,7 +51,7 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
     try { const raw = localStorage.getItem(PROJECT_KEY); const next = readProjects(raw); lastRaw.current = raw; setStore(next); setActiveId(next.projects.at(-1)?.id ?? null); setLoaded(true); }
     catch { setError("Lecture des projets impossible. Les données existantes sont conservées ; vérifiez le stockage du navigateur."); }
   }, []);
-  useEffect(() => { onEditingChange(open && (draft !== null || accessEditing || trafficEditing)); return () => onEditingChange(false); }, [open, draft !== null, accessEditing, trafficEditing, onEditingChange]);
+  useEffect(() => { onEditingChange(open && (draft !== null || accessEditing || trafficEditing || roundaboutEditing || exampleEditing)); return () => onEditingChange(false); }, [open, draft !== null, accessEditing, trafficEditing, roundaboutEditing, exampleEditing, onEditingChange]);
   useEffect(() => {
     if (!draft || !open) return;
     let cancelled = false;
@@ -174,8 +179,8 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
 
   return <section className="site-project" aria-label="Projets Trésums">
     <h3>Parcours de projet</h3>
-    {!draft && <><p>1. Définissez la zone, puis 2. estimez sa capacité et 3. décrivez le trafic.</p><button type="button" className="project-primary" disabled={!loaded || !ready || legacyActive || accessEditing || trafficEditing} onClick={() => start()}>Créer un projet</button>{legacyActive && <p>Terminez ou annulez l’outil V0 en cours avant de créer un projet.</p>}
-      {store.projects.length > 0 && <><label className="project-field">Projet enregistré<select disabled={accessEditing || trafficEditing} value={activeId ?? ""} onChange={(event) => setActiveId(event.target.value)}>{store.projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label>{active && <><p>Zone confirmée · {active.zone.kind === "parcels" ? `${active.zone.parcels.length} parcelle(s)` : "polygone libre"}</p><button type="button" disabled={legacyActive || accessEditing || trafficEditing} onClick={() => start(active)}>Modifier la zone</button><SimpleParkingEstimate key={`simple-${active.id}-${advancedOpen}`} projectId={active.id} zone={active.zone} onSaved={() => setEstimateVersion((version) => version + 1)} /><TrafficPanel key={`traffic-${active.id}`} projectId={active.id} map={map} ready={ready} open={open} blocked={legacyActive || accessEditing} onEditingChange={onTrafficEditingChange} /><details className="project-layers" onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}><summary>Données et outils précédents</summary>{advancedOpen && <><ParkingReference key={`capacity-${active.id}-${estimateVersion}`} projectId={active.id} zone={active.zone} map={map} ready={ready} /><AccessReferences key={`access-${active.id}`} projectId={active.id} map={map} ready={ready} open={open} blocked={legacyActive || trafficEditing} onEditingChange={onAccessEditingChange} /></>}</details></>}</>}</>}
+    {!draft && <><RoundaboutPanel projectId="" example blocked={legacyActive || accessEditing || trafficEditing || roundaboutEditing} onEditingChange={onExampleEditingChange} /><p>1. Définissez la zone, puis 2. estimez sa capacité et 3. décrivez le trafic.</p><button type="button" className="project-primary" disabled={!loaded || !ready || legacyActive || accessEditing || trafficEditing || roundaboutEditing} onClick={() => start()}>Créer un projet</button>{legacyActive && <p>Terminez ou annulez l’outil V0 en cours avant de créer un projet.</p>}
+      {store.projects.length > 0 && <><label className="project-field">Projet enregistré<select disabled={accessEditing || trafficEditing || roundaboutEditing} value={activeId ?? ""} onChange={(event) => setActiveId(event.target.value)}>{store.projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label>{active && <><p>Zone confirmée · {active.zone.kind === "parcels" ? `${active.zone.parcels.length} parcelle(s)` : "polygone libre"}</p><button type="button" disabled={legacyActive || accessEditing || trafficEditing || roundaboutEditing} onClick={() => start(active)}>Modifier la zone</button><SimpleParkingEstimate key={`simple-${active.id}-${advancedOpen}`} projectId={active.id} zone={active.zone} onSaved={() => setEstimateVersion((version) => version + 1)} /><RoundaboutPanel key={`roundabout-${active.id}`} projectId={active.id} blocked={legacyActive || accessEditing || trafficEditing} onEditingChange={onRoundaboutEditingChange} /><details><summary>Ancien outil de trafic par tronçon</summary><TrafficPanel key={`traffic-${active.id}`} projectId={active.id} map={map} ready={ready} open={open} blocked={legacyActive || accessEditing} onEditingChange={onTrafficEditingChange} /></details><details className="project-layers" onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}><summary>Données et outils précédents</summary>{advancedOpen && <><ParkingReference key={`capacity-${active.id}-${estimateVersion}`} projectId={active.id} zone={active.zone} map={map} ready={ready} /><AccessReferences key={`access-${active.id}`} projectId={active.id} map={map} ready={ready} open={open} blocked={legacyActive || trafficEditing || roundaboutEditing} onEditingChange={onAccessEditingChange} /></>}</details></>}</>}</>}
     {draft && <div className="project-step" role="region" aria-label="Définir la zone du projet">
       <h3>1. Définir la zone</h3><p>Choisissez une méthode, puis touchez la carte. La zone colorée est une proposition, pas un bornage.</p>
       <label className="project-field">Nom du projet<input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Ex. Trésums" /></label>

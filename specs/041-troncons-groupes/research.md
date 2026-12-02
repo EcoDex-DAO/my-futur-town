@@ -1,0 +1,9 @@
+# Sources et projet d'exemple
+
+Le navigateur du propriétaire est distinct de cet espace de travail. Aucun accès à son projet « Tresum + Providence » n'est disponible ici ; son nom ne révèle ni sa zone, ni ses accès, ni ses valeurs. Il serait incorrect de prétendre le reproduire.
+
+Une option sûre consiste à distribuer un exemple statique, identifié comme tel, et à l'ouvrir en mémoire sans lire ni écrire la clé des projets personnels. Toute copie enregistrée devrait résulter d'une action explicite, recevoir un identifiant nouveau et utiliser le contrôle de conflit existant. Ne pas importer automatiquement le contenu local, dédupliquer par nom, remplacer un projet ou préremplir son trafic. Tester aussi les conflits entre onglets et les échecs d'écriture. Le parcours de création d'un projet vierge reste indépendant.
+
+Le dépôt conserve le polygone OSM `way/40906387` version 12 et un extrait routier OSM daté du 8 novembre 2026 ([méthode et licence](../../data/reference/tresums/README.md)). Le polygone est un repère indicatif du parking des Trésums ; il ne démontre ni les limites foncières ni l'emprise de Providence. La capture montre des tracés mais ne permet pas de confirmer six identifiants OSM, leur correspondance ni les sens réglementaires. Aucune géométrie combinée Trésum + Providence n'est établie par ces pièces.
+
+Les profils de l'issue #59 sont des hypothèses exploratoires, non des mesures. Les comptages DDT documentés dans [la référence locale](../../docs/reference-locale-tresums.md) ne sont pas établis comme représentatifs de ce giratoire ; ils ne doivent pas préremplir ses flux. Les capacités 178, 180, 29 et 209 ont des périmètres et dates incertains : ne pas les associer automatiquement au projet. Les valeurs personnelles et leur emprise nécessitent une exportation volontaire ou une saisie explicite du propriétaire.

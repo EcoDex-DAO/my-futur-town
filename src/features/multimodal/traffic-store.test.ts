@@ -49,3 +49,19 @@ describe("trafic par projet", () => {
     expect(() => readTraffic('{"version":2,"roads":[]}')).toThrow();
   });
 });
+
+describe("sens de référence du tronçon", () => {
+  it("conserve l'orientation choisie sans toucher aux données de trafic", () => {
+    const road = newTrafficRoad("a", "Rue", "reverse");
+    road.directions.forward.lundi.volume = "123";
+    const restored = readTraffic(JSON.stringify({ version: 1, roads: [road] }));
+    expect(restored.roads[0].orientation).toBe("reverse");
+    expect(restored.roads[0].directions.forward.lundi.volume).toBe("123");
+  });
+  it("accepte les anciens tronçons sans orientation et refuse une valeur inconnue", () => {
+    const road = newTrafficRoad("a", "Rue");
+    delete road.orientation;
+    expect(readTraffic(JSON.stringify({ version: 1, roads: [road] })).roads[0].orientation).toBeUndefined();
+    expect(() => readTraffic(JSON.stringify({ version: 1, roads: [{ ...road, orientation: "other" }] }))).toThrow();
+  });
+});

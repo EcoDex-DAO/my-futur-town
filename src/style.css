@@ -1165,6 +1165,7 @@ main { height:calc(100dvh - 64px); min-height:0; overflow:hidden; }
 .tresums-arrow { width:0; height:0; border-left:7px solid transparent; border-right:7px solid transparent; border-bottom:16px solid #146271; }
 .tresums-reference-arrow { border-bottom-color:#a0442f; }
 @media(max-width:760px) { .sidebar.panel-tresums { top:auto; bottom:8px; left:8px; right:8px; width:auto; max-height:40%; padding:12px; } .sidebar.panel-tresums section { display:block; } .sidebar.panel-tresums section h2 { display:block; } }
+@media(max-width:760px) { .sidebar.panel-tresums:has(.traffic-panel.is-selecting) { max-height:130px; } }
 @media(max-width:760px) { .tresums-editor.is-project-editing > p, .tresums-editor.is-project-editing .site-project > h3 { display:none; } .tresums-editor.is-project-editing .project-step h3 { margin-top:8px; } }
 .sidebar:not(.panel-bus):not(.panel-layers):not(.panel-bilan):not(.panel-tresums) { display:none !important; }
 .sidebar.panel-bus,.sidebar.panel-layers,.sidebar.panel-bilan { display:block; position:fixed; z-index:15; top:76px; right:14px; bottom:14px; width:min(400px,calc(100vw - 28px)); padding:24px; overflow:auto; background:#fff; border:1px solid #dbe2d9; border-radius:10px; box-shadow:0 12px 36px #193e3a24; }
@@ -1287,3 +1288,23 @@ main { height:calc(100dvh - 64px); min-height:0; overflow:hidden; }
 .survey-marker svg { width:30px; height:30px; fill:#fff; stroke:#005e59; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 1px 2px #0008); }
 
 .segment-insertion-preview { width:14px; height:14px; border:2px solid #fff; border-radius:50%; background:#005e59; box-shadow:0 1px 4px #0009; pointer-events:none; }
+
+.roundabout-dialog { width:min(940px, calc(100vw - 24px)); max-width:940px; max-height:calc(100dvh - 24px); padding:0; border:1px solid #aebfb4; border-radius:12px; color:#203c34; background:#fff; }
+.roundabout-dialog::backdrop { background:rgba(17, 39, 32, .62); }
+.roundabout-header, .roundabout-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:16px 24px; background:#f3f7f3; }
+.roundabout-header h2, .roundabout-header p { margin:0 0 4px; }
+.roundabout-body { padding:16px 24px; }
+.roundabout-branch, .roundabout-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin:16px 0; padding:16px; border:1px solid #c9d8cd; }
+.roundabout-dialog label { display:grid; gap:5px; }
+.roundabout-dialog input, .roundabout-dialog select { min-width:0; min-height:40px; padding:7px; border:1px solid #aebfb4; border-radius:4px; }
+.roundabout-dialog :focus-visible { outline:3px solid #297c5c; outline-offset:2px; }
+@media (max-width:760px) { .roundabout-dialog { width:calc(100vw - 12px); max-height:calc(100dvh - 12px); } .roundabout-header, .roundabout-footer, .roundabout-body { padding:12px; } .roundabout-branch, .roundabout-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+
+.roundabout-diagram { display:block; width:min(100%, 400px); height:auto; color:#176f60; background:#f3f7f3; }
+.site-project .roundabout-dialog fieldset { display:grid; gap:12px; margin:16px 0; padding:16px; border:1px solid #c9d8cd; }
+.site-project .roundabout-dialog fieldset label { display:grid; align-items:start; gap:5px; }
+.site-project .roundabout-dialog fieldset input { width:100%; height:auto; min-height:40px; margin:0; }
+.roundabout-dialog .traffic-table-wrap { overflow-x:auto; }
+.roundabout-dialog table { width:100%; border-collapse:collapse; }
+.roundabout-dialog table[aria-label="Croisement usagers et destinations"] { min-width:540px; }
+.roundabout-dialog th, .roundabout-dialog td { padding:8px 10px; text-align:left; border-bottom:1px solid #d5e0d8; }
