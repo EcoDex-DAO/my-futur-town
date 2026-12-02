@@ -25,11 +25,12 @@ describe("giratoire fictif", () => {
   it("calcule les sorties sans compter deux fois ni supposer un croisement usager-destination", () => {
     const model = newRoundabout();
     const [a, b, c] = model.branches;
+    model.initialOccupancy = "50";
     a.volume = "100"; b.volume = "200"; c.volume = "0";
     a.destinations = { [b.id]: "30", [c.id]: "20", parking: "50", unknown: "0" };
     b.destinations = { [a.id]: "50", [c.id]: "20", parking: "30", unknown: "0" };
     c.destinations = { [a.id]: "0", [b.id]: "0", parking: "100", unknown: "0" };
-    expect(outgoing(model, b.id)).toBe(30);
+    expect(outgoing(model, b.id)).toBe(30); // Direct movement only; parking departures are not included.
     expect(outgoing(model, a.id)).toBe(100);
     b.destinations = { [a.id]: "50", [c.id]: "20", parking: "20", unknown: "10" };
     expect(outgoing(model, a.id)).toBeNull();

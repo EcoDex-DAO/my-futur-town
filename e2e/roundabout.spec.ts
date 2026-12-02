@@ -15,12 +15,27 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByRole("img", { name: /Schéma fictif/ })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("mft-roundabout-example-v1"))).toBeNull();
     await page.screenshot({ path: `specs/042-giratoire-fictif/captures/giratoire-${width}.png` });
+    for (const [index, value] of ["100", "200", "0"].entries()) {
+      await dialog.getByRole("group", { name: `Branche ${index + 1}` }).getByLabel("Véhicules entrants par jour").fill(value);
+    }
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     const userShares = dialog.getByRole("group", { name: "Catégories d’usagers (%)" });
     await userShares.locator("input").first().fill("50");
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await expect(dialog.getByRole("alert")).toContainText("100 %");
-    await userShares.locator("input").first().fill("");
+    for (const [index, value] of ["50", "0", "0", "50", "0", "0"].entries()) await userShares.locator("input").nth(index).fill(value);
+    const destinations = dialog.getByRole("group", { name: /Destinations depuis/ });
+    for (const [index, value] of ["30", "20", "50", "0"].entries()) await destinations.locator("input").nth(index).fill(value);
+    await dialog.getByLabel("Branche entrante").selectOption("annecy");
+    for (const [index, value] of ["50", "20", "30", "0"].entries()) await destinations.locator("input").nth(index).fill(value);
+    await dialog.getByLabel("Branche entrante").selectOption("peripherie");
+    for (const [index, value] of ["0", "0", "100", "0"].entries()) await destinations.locator("input").nth(index).fill(value);
+    await expect(dialog.getByText(/Sévrier.*transit direct uniquement, hors sorties du parking : 100 véhicules\/jour ; total : inconnu/)).toBeVisible();
+    await dialog.getByLabel("Branche entrante").selectOption("sevrier");
+    const crossing = dialog.getByRole("table", { name: "Croisement usagers et destinations" });
+    await expect(crossing.getByText("Inconnu", { exact: true })).toHaveCount(24);
+    await crossing.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `specs/042-giratoire-fictif/captures/croisement-${width}.png` });
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await expect(dialog.getByText(/Profils hypothétiques/)).toBeVisible();
     await dialog.getByRole("button", { name: "Retour" }).click();

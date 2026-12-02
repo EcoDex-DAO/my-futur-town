@@ -1304,3 +1304,7 @@ main { height:calc(100dvh - 64px); min-height:0; overflow:hidden; }
 .site-project .roundabout-dialog fieldset { display:grid; gap:12px; margin:16px 0; padding:16px; border:1px solid #c9d8cd; }
 .site-project .roundabout-dialog fieldset label { display:grid; align-items:start; gap:5px; }
 .site-project .roundabout-dialog fieldset input { width:100%; height:auto; min-height:40px; margin:0; }
+.roundabout-dialog .traffic-table-wrap { overflow-x:auto; }
+.roundabout-dialog table { width:100%; border-collapse:collapse; }
+.roundabout-dialog table[aria-label="Croisement usagers et destinations"] { min-width:540px; }
+.roundabout-dialog th, .roundabout-dialog td { padding:8px 10px; text-align:left; border-bottom:1px solid #d5e0d8; }
