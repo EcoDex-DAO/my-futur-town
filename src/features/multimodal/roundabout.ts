@@ -9,6 +9,8 @@ export type Branch = {
 };
 export type Roundabout = { version: 1; branches: Branch[]; initialOccupancy: string };
 export const roundaboutKey = (projectId: string) => `mft-roundabout-v1:${projectId}`;
+/** A separate namespace prevents collisions with any user project identifier. */
+export const ROUNDABOUT_EXAMPLE_KEY = "mft-roundabout-example-v1";
 
 /** Derive two-hour intervals by uniform distribution within each agreed illustrative interval. */
 export function defaultProfile(day: TrafficDay): string[] {

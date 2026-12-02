@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultProfile, newRoundabout, readRoundabout, saveRoundabout, outgoing, sumPercent } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent } from "./roundabout";
 
 describe("giratoire fictif", () => {
   it("propose des profils exploratoires par tranche de deux heures totalisant 100 %", () => {
@@ -47,5 +47,14 @@ describe("giratoire fictif", () => {
     expect(values.get("roundabout:p")).toBe(raw);
     model.branches[0].id = "parking";
     expect(() => readRoundabout(JSON.stringify(model))).toThrow();
+  });
+  it("isole l’exemple de tous les identifiants de projet et remonte les erreurs de stockage", () => {
+    expect(ROUNDABOUT_EXAMPLE_KEY).not.toBe(roundaboutKey(""));
+    expect(ROUNDABOUT_EXAMPLE_KEY).not.toBe(roundaboutKey("example"));
+    const storage: Storage = { length: 0, clear: () => {}, getItem: () => null, key: () => null, removeItem: () => {}, setItem: () => { throw Error("quota"); } };
+    expect(() => saveRoundabout(storage, ROUNDABOUT_EXAMPLE_KEY, null, newRoundabout())).toThrow("quota");
+    storage.getItem = () => { throw Error("lecture"); };
+    expect(() => saveRoundabout(storage, ROUNDABOUT_EXAMPLE_KEY, null, newRoundabout())).toThrow("lecture");
+    expect(() => readRoundabout("données incompatibles")).toThrow();
   });
 });

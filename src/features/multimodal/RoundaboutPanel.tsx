@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TRAFFIC_DAYS, type TrafficDay } from "./traffic-profile";
-import { USERS, newBranch, newRoundabout, outgoing, readRoundabout, roundaboutKey, saveRoundabout, sumPercent, type Branch, type Roundabout, type UserKind } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, USERS, newBranch, newRoundabout, outgoing, readRoundabout, roundaboutKey, saveRoundabout, sumPercent, type Branch, type Roundabout, type UserKind } from "./roundabout";
 
 const fmt = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(n);
 const numeric = (value: string) => value.trim() === "" || Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -16,16 +16,18 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
   const [user, setUser] = useState<UserKind>("travail");
   const [day, setDay] = useState<TrafficDay>("lundi");
   const [dirty, setDirty] = useState(false);
+  const [hasSaved, setHasSaved] = useState(false);
   const [error, setError] = useState("");
   const snapshot = useRef<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const key = example ? ROUNDABOUT_EXAMPLE_KEY : roundaboutKey(projectId);
   const branch = model.branches.find((item) => item.id === branchId) ?? model.branches[0];
   const destinationKeys = (b: Branch) => [...model.branches.filter((item) => item.id !== b.id).map((item) => item.id), "parking", "unknown"];
   useEffect(() => { onEditingChange(opened && dirty); return () => onEditingChange(false); }, [opened, dirty, onEditingChange]);
   useEffect(() => { if (!dirty) return; const listener = (event: BeforeUnloadEvent) => event.preventDefault(); window.addEventListener("beforeunload", listener); return () => window.removeEventListener("beforeunload", listener); }, [dirty]);
   useEffect(() => { if (opened && dialog.current && !dialog.current.open) dialog.current.showModal(); }, [opened]);
   const open = () => {
-    try { const raw = example ? null : localStorage.getItem(roundaboutKey(projectId)); const value = readRoundabout(raw); snapshot.current = raw; setModel(value); setBranchId(value.branches[0].id); setStep(1); setError(""); setDirty(false); setOpened(true); }
+    try { const raw = localStorage.getItem(key); const value = readRoundabout(raw); snapshot.current = raw; setHasSaved(raw !== null); setModel(value); setBranchId(value.branches[0].id); setStep(1); setError(""); setDirty(false); setOpened(true); }
     catch { setError("Lecture impossible : les données existantes sont conservées."); }
   };
   const close = () => {
@@ -35,7 +37,7 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
   const change = (next: Roundabout) => { setModel(next); setDirty(true); setError(""); };
   const updateBranch = (id: string, patch: Partial<Branch>) => change({ ...model, branches: model.branches.map((b) => b.id === id ? { ...b, ...patch } : b) });
   const save = () => {
-    try { snapshot.current = saveRoundabout(localStorage, roundaboutKey(projectId), snapshot.current, model); setDirty(false); setError("Giratoire enregistré dans ce navigateur."); }
+    try { snapshot.current = saveRoundabout(localStorage, key, snapshot.current, model); setHasSaved(true); setDirty(false); setError(example ? "Brouillon d’exemple enregistré dans ce navigateur." : "Giratoire enregistré dans ce navigateur."); }
     catch (e) { setError(e instanceof Error && e.message === "Conflit entre onglets" ? "Les données ont changé dans un autre onglet : aucun écrasement. Copiez votre saisie avant de recharger." : "Enregistrement impossible. Les données existantes restent intactes et votre saisie reste affichée."); }
   };
   const next = () => {
@@ -46,7 +48,7 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
   const targets = branch ? destinationKeys(branch) : [];
   const profilesValid = model.branches.every((b) => USERS.every((u) => TRAFFIC_DAYS.every((d) => sumPercent(b.profiles[u][d]) === "valid")));
   return <section className="roundabout-entry" aria-label="Étape 3 : circulation autour du projet">
-    {example ? <><h3>Exemple Trésum + Providence</h3><p>Exemple indépendant en mémoire. Les volumes, destinations, occupation et emprise sont inconnus ; seuls les profils exploratoires convenus sont préremplis. Il ne consulte pas votre projet enregistré.</p></> : <><h3>3. Circulation autour du projet</h3><p>Étudiez les entrées et les destinations avec un rond-point fictif commun aux deux giratoires proches.</p></>}
+    {example ? <><h3>Exemple Trésum + Providence</h3><p>Brouillon indépendant, sans zone définie. Les volumes, destinations et occupation sont inconnus ; seuls les profils exploratoires convenus sont préremplis. Il ne consulte ni ne remplace votre projet enregistré.</p></> : <><h3>3. Circulation autour du projet</h3><p>Étudiez les entrées et les destinations avec un rond-point fictif commun aux deux giratoires proches.</p></>}
     <button type="button" disabled={blocked} onClick={open}>{example ? "Ouvrir l’exemple" : "Définir la circulation"}</button>
     {!opened && error && <p role="alert">{error}</p>}
     {opened && <dialog ref={dialog} className="roundabout-dialog" aria-labelledby="roundabout-title" onCancel={(event) => { event.preventDefault(); close(); }}>
@@ -67,9 +69,9 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
           <div className="traffic-table-wrap"><table><thead><tr><th>Tranche</th><th>Part (%)</th></tr></thead><tbody>{branch.profiles[user][day].map((value, i) => <tr key={i}><th scope="row">{String(i * 2).padStart(2, "0")}–{String(i * 2 + 2).padStart(2, "0")} h</th><td><input aria-label={`Part ${i * 2}–${i * 2 + 2} h`} type="number" min="0" max="100" step="any" value={value} onChange={(e) => { const profile = [...branch.profiles[user][day]]; profile[i] = e.target.value; updateBranch(branch.id, { profiles: { ...branch.profiles, [user]: { ...branch.profiles[user], [day]: profile } } }); }} /></td></tr>)}</tbody></table></div>
           {!profilesValid && <p role="alert">Un profil doit contenir 12 parts positives ou nulles totalisant 100 %.</p>}
           <label className="project-field">Occupation initiale du parking (véhicules)<input type="number" min="0" step="any" placeholder="Inconnue" value={model.initialOccupancy} onChange={(e) => change({ ...model, initialOccupancy: e.target.value })} /></label><p>Les véhicules traversants continuent directement. Un véhicule stationné peut sortir un autre jour. Sans données de stationnement et de sortie suffisantes, l’occupation et les sorties du parking restent inconnues.</p></>}
-        {error && <p role={error.startsWith("Giratoire enregistré") ? "status" : "alert"}>{error}</p>}
+        {error && <p role={error.includes("enregistré dans ce navigateur") ? "status" : "alert"}>{error}</p>}
       </div>
-      <footer className="roundabout-footer">{step > 1 && <button type="button" onClick={() => { setStep(step - 1); setError(""); }}>Retour</button>}{step < 3 && <button type="button" onClick={next}>Valider et continuer</button>}{!example && step === 3 && <button type="button" disabled={!profilesValid || !numeric(model.initialOccupancy)} onClick={save}>Enregistrer le giratoire</button>}{!example && step < 3 && <button type="button" disabled={!dirty} onClick={save}>Enregistrer le brouillon</button>}{example && <span>Exemple temporaire : aucune écriture dans vos projets.</span>}</footer>
+      <footer className="roundabout-footer">{step > 1 && <button type="button" onClick={() => { setStep(step - 1); setError(""); }}>Retour</button>}{step < 3 && <button type="button" onClick={next}>Valider et continuer</button>}{step === 3 && <button type="button" disabled={!profilesValid || !numeric(model.initialOccupancy)} onClick={save}>{example ? "Enregistrer le brouillon d’exemple" : "Enregistrer le giratoire"}</button>}{step < 3 && <button type="button" disabled={!dirty && (!example || hasSaved)} onClick={save}>{example ? "Enregistrer le brouillon d’exemple" : "Enregistrer le brouillon"}</button>}{example && <span>Zone inconnue · stockage distinct de vos projets.</span>}</footer>
     </dialog>}
   </section>;
 }
