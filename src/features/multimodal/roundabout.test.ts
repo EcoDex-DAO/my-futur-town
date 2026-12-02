@@ -1,7 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus } from "./roundabout";
 
 describe("giratoire fictif", () => {
+  it("sépare les mouvements des anciennes destinations et conserve les soldes inconnus", () => {
+    const model = newRoundabout();
+    const [a, b, c] = model.branches;
+    a.volume = "100"; b.volume = "200"; c.volume = "0";
+    a.destinations = { [b.id]: "99" };
+    a.movements = { [b.id]: "33.3", [c.id]: "66.7" };
+    b.movements = { [a.id]: "40", [c.id]: "60" };
+    expect(movementOutgoing(model, b.id)).toBeCloseTo(33.3);
+    expect(movementOutgoing(model, c.id)).toBeCloseTo(186.7);
+    b.movements[c.id] = "";
+    expect(movementOutgoing(model, c.id)).toBeNull();
+    expect(movementStatus(b, model.branches)).toBe("valid");
+    b.movements[c.id] = "61";
+    expect(movementStatus(b, model.branches)).toBe("invalid");
+    expect(movementOutgoing(model, c.id)).toBeNull();
+    const restored = readRoundabout(JSON.stringify(model));
+    expect(restored.branches[0].destinations[b.id]).toBe("99");
+    expect(restored.branches[0].movements?.[b.id]).toBe("33.3");
+  });
   it("propose des profils exploratoires par tranche de deux heures totalisant 100 %", () => {
     for (const day of ["lundi", "samedi", "dimanche"] as const) {
       const p = defaultProfile(day);

@@ -6,6 +6,8 @@ export type Branch = {
   id: string; name: string; volume: string; source: string; period: string;
   users: Record<UserKind, string>; destinations: Record<string, string>;
   profiles: Record<UserKind, Record<TrafficDay, string[]>>;
+  movements?: Record<string, string>;
+  movementProfiles?: Record<string, { shares: string[]; source: string }>;
 };
 export type Roundabout = { version: 1; branches: Branch[]; initialOccupancy: string };
 export const roundaboutKey = (projectId: string) => `mft-roundabout-v1:${projectId}`;
@@ -55,6 +57,7 @@ export function readRoundabout(raw: string | null): Roundabout {
   if (raw === null) return newRoundabout();
   const value = JSON.parse(raw) as Roundabout;
   const valid = value?.version === 1 && Array.isArray(value.branches) && typeof value.initialOccupancy === "string" && value.branches.length > 0 && value.branches.every((b) => b && typeof b.id === "string" && !!b.id && typeof b.name === "string" && [b.volume, b.source, b.period].every((v) => typeof v === "string") && b.users && USERS.every((u) => typeof b.users[u] === "string" && TRAFFIC_DAYS.every((d) => Array.isArray(b.profiles?.[u]?.[d]) && b.profiles[u][d].length === 12 && b.profiles[u][d].every((x) => typeof x === "string"))) && b.destinations && typeof b.destinations === "object" && Object.values(b.destinations).every((v) => typeof v === "string"));
+  if (value?.branches?.some((b) => (b.movements && (typeof b.movements !== "object" || Object.values(b.movements).some((v) => typeof v !== "string"))) || (b.movementProfiles && (typeof b.movementProfiles !== "object" || Object.values(b.movementProfiles).some((p) => !p || typeof p.source !== "string" || !Array.isArray(p.shares) || p.shares.length !== 12 || p.shares.some((v) => typeof v !== "string")))))) throw Error("Données du giratoire incompatibles");
   if (!valid || value.branches.some((b) => ["parking", "unknown"].includes(b.id)) || new Set(value.branches.map((b) => b.id)).size !== value.branches.length) throw Error("Données du giratoire incompatibles");
   return value;
 }
@@ -64,4 +67,26 @@ export function saveRoundabout(storage: Storage, key: string, snapshot: string |
   if (storage.getItem(key) !== snapshot) throw Error("Conflit entre onglets");
   storage.setItem(key, raw);
   return raw;
+}
+
+/** New movements are independent of legacy final destinations and user profiles. */
+export function movementStatus(branch: Branch, branches: Branch[]): "unknown" | "invalid" | "valid" {
+  const values = branches.filter((b) => b.id !== branch.id).map((b) => branch.movements?.[b.id] ?? "");
+  const supplied = values.filter((v) => v.trim() !== "");
+  if (supplied.some((v) => !Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 100)) return "invalid";
+  if (supplied.reduce((sum, v) => sum + Number(v), 0) > 100 + 1e-6) return "invalid";
+  return supplied.length === 0 ? "unknown" : "valid";
+}
+export function movementOutgoing(model: Roundabout, branchId: string): number | null {
+  let total = 0;
+  for (const branch of model.branches) {
+    if (branch.id === branchId) continue;
+    if (branch.volume.trim() === "" || !Number.isFinite(Number(branch.volume)) || Number(branch.volume) < 0 || movementStatus(branch, model.branches) === "invalid") return null;
+    if (Number(branch.volume) === 0) continue;
+    const values = model.branches.filter((b) => b.id !== branch.id).map((b) => branch.movements?.[b.id] ?? "");
+    const allocated = values.reduce((sum, v) => sum + (v.trim() ? Number(v) : 0), 0);
+    if (values.some((v) => !v.trim()) || allocated < 100 - 1e-6) return null;
+    total += Number(branch.volume) * Number(branch.movements?.[branchId]) / 100;
+  }
+  return total;
 }
