@@ -1,7 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, captureTotal, captureRateValid } from "./roundabout";
 
 describe("giratoire fictif", () => {
+  it("estime la captation par branche et conserve les inconnues", () => {
+    const model = newRoundabout();
+    const [a, b, c] = model.branches;
+    a.volume = "1000"; a.capture = { rate: "5", source: "hypothèse" };
+    b.volume = "0"; b.capture = { rate: "0", source: "" };
+    c.volume = "100";
+    expect(captureEstimate(a)).toBe(50);
+    expect(captureEstimate(b)).toBe(0);
+    expect(captureTotal(model)).toBeNull();
+    c.capture = { rate: "12.5", source: "test" };
+    expect(captureTotal(model)).toBe(62.5);
+    c.capture.rate = "101";
+    expect(captureRateValid(c.capture.rate)).toBe(false);
+    expect(captureTotal(model)).toBeNull();
+    expect(captureRateValid("-1")).toBe(false);
+    expect(captureRateValid("0")).toBe(true);
+    const restored = readRoundabout(JSON.stringify(model));
+    expect(restored.branches[0].capture).toEqual({ rate: "5", source: "hypothèse" });
+    expect(() => readRoundabout(JSON.stringify({ ...model, branches: [{ ...a, capture: { rate: 5 } }, b, c] }))).toThrow();
+    expect(readRoundabout(JSON.stringify(newRoundabout())).branches[0].capture).toBeUndefined();
+  });
   it("sépare les mouvements des anciennes destinations et conserve les soldes inconnus", () => {
     const model = newRoundabout();
     const [a, b, c] = model.branches;

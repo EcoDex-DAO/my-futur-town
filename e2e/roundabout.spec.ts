@@ -14,7 +14,6 @@ for (const width of [1440, 390]) {
     const dialog = page.getByRole("dialog", { name: "Circulation autour du projet" });
     await expect(dialog.getByRole("img", { name: /Schéma fictif/ })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("mft-roundabout-example-v1"))).toBeNull();
-    await page.screenshot({ path: `specs/042-giratoire-fictif/captures/giratoire-${width}.png` });
     for (const [index, value] of ["100", "200", "0"].entries()) {
       await dialog.getByRole("group", { name: `Branche ${index + 1}` }).getByLabel("Véhicules entrants par jour").fill(value);
     }
@@ -29,7 +28,7 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByText("Sévrier : 100 véhicules/jour")).toBeVisible();
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await expect(dialog.getByText(/Chaque profil répartit/)).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Valider et enregistrer" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Valider et continuer" })).toBeDisabled();
     await dialog.getByRole("button", { name: "Définir ce profil" }).click();
     await dialog.getByLabel("Provenance ou hypothèse").fill("Hypothèse de test");
     for (let i = 0; i < 12; i++) await dialog.getByLabel(`Part ${i * 2}–${i * 2 + 2} h`).fill(i === 0 ? "100" : "0");
@@ -41,8 +40,22 @@ for (const width of [1440, 390]) {
     await dialog.getByRole("button", { name: "Copier le profil" }).click();
     await dialog.getByLabel("Copier vers").selectOption("annecy|peripherie");
     await dialog.getByRole("button", { name: "Copier le profil" }).click();
-    await expect(dialog.getByRole("button", { name: "Valider et enregistrer" })).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "Valider et continuer" })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Valider et continuer" }).click();
+    await expect(dialog.getByText(/véhicules entrants sont considérés comme des voitures/)).toBeVisible();
+    await dialog.getByRole("group", { name: "Sévrier" }).getByLabel("Taux de captation (%)").focus();
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("group", { name: "Sévrier" }).getByLabel("Provenance du taux ou hypothèse")).toBeFocused();
+    await dialog.getByRole("group", { name: "Sévrier" }).getByLabel("Taux de captation (%)").fill("5");
+    await dialog.getByRole("group", { name: "Sévrier" }).getByLabel("Provenance du taux ou hypothèse").fill("Hypothèse de test");
+    await expect(dialog.getByRole("group", { name: "Sévrier" }).getByText("Captation estimée : 5 voitures/jour")).toBeVisible();
+    await expect(dialog.getByText(/Total estimé : inconnu/)).toBeVisible();
+    await dialog.getByRole("group", { name: "Centre Annecy" }).getByLabel("Taux de captation (%)").fill("10");
+    await dialog.getByRole("group", { name: "Périphérie" }).getByLabel("Taux de captation (%)").fill("0");
+    await expect(dialog.getByText("Total estimé : 25 voitures/jour")).toBeVisible();
+    await page.screenshot({ path: `specs/043-captation/captures/captation-${width}.png` });
     await dialog.getByRole("button", { name: "Valider et enregistrer" }).click();
+    await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("group", { name: "Branche 1" }).getByLabel("Véhicules entrants par jour").fill("75");
@@ -54,6 +67,7 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => localStorage.getItem("mft-roundabout-v1:p"))).toBeNull();
     await page.getByRole("button", { name: "Ouvrir l’exemple" }).click();
     await expect(dialog.getByRole("group", { name: "Branche 1" }).getByLabel("Véhicules entrants par jour")).toHaveValue("75");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-example-v1")!).branches[0].capture)).toEqual({ rate: "5", source: "Hypothèse de test" });
     await dialog.getByRole("group", { name: "Branche 1" }).getByLabel("Véhicules entrants par jour").fill("80");
     const exampleOther = await page.context().newPage();
     await exampleOther.goto("/health", { waitUntil: "domcontentloaded" });

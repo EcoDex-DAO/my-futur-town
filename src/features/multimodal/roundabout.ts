@@ -8,6 +8,7 @@ export type Branch = {
   profiles: Record<UserKind, Record<TrafficDay, string[]>>;
   movements?: Record<string, string>;
   movementProfiles?: Record<string, { shares: string[]; source: string }>;
+  capture?: { rate: string; source: string };
 };
 export type Roundabout = { version: 1; branches: Branch[]; initialOccupancy: string };
 export const roundaboutKey = (projectId: string) => `mft-roundabout-v1:${projectId}`;
@@ -58,8 +59,23 @@ export function readRoundabout(raw: string | null): Roundabout {
   const value = JSON.parse(raw) as Roundabout;
   const valid = value?.version === 1 && Array.isArray(value.branches) && typeof value.initialOccupancy === "string" && value.branches.length > 0 && value.branches.every((b) => b && typeof b.id === "string" && !!b.id && typeof b.name === "string" && [b.volume, b.source, b.period].every((v) => typeof v === "string") && b.users && USERS.every((u) => typeof b.users[u] === "string" && TRAFFIC_DAYS.every((d) => Array.isArray(b.profiles?.[u]?.[d]) && b.profiles[u][d].length === 12 && b.profiles[u][d].every((x) => typeof x === "string"))) && b.destinations && typeof b.destinations === "object" && Object.values(b.destinations).every((v) => typeof v === "string"));
   if (value?.branches?.some((b) => (b.movements && (typeof b.movements !== "object" || Object.values(b.movements).some((v) => typeof v !== "string"))) || (b.movementProfiles && (typeof b.movementProfiles !== "object" || Object.values(b.movementProfiles).some((p) => !p || typeof p.source !== "string" || !Array.isArray(p.shares) || p.shares.length !== 12 || p.shares.some((v) => typeof v !== "string")))))) throw Error("Données du giratoire incompatibles");
+  if (value?.branches?.some((b) => b.capture !== undefined && (!b.capture || typeof b.capture.rate !== "string" || typeof b.capture.source !== "string"))) throw Error("Données du giratoire incompatibles");
   if (!valid || value.branches.some((b) => ["parking", "unknown"].includes(b.id)) || new Set(value.branches.map((b) => b.id)).size !== value.branches.length) throw Error("Données du giratoire incompatibles");
   return value;
+}
+
+export function captureRateValid(rate: string): boolean {
+  return rate.trim() === "" || Number.isFinite(Number(rate)) && Number(rate) >= 0 && Number(rate) <= 100;
+}
+export function captureEstimate(branch: Branch): number | null {
+  const rate = branch.capture?.rate ?? "";
+  if (!branch.volume.trim() || !rate.trim() || !captureRateValid(rate)) return null;
+  const volume = Number(branch.volume);
+  return Number.isFinite(volume) && volume >= 0 ? volume * Number(rate) / 100 : null;
+}
+export function captureTotal(model: Roundabout): number | null {
+  const estimates = model.branches.map(captureEstimate);
+  return estimates.some((value) => value === null) ? null : estimates.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 }
 export function saveRoundabout(storage: Storage, key: string, snapshot: string | null, model: Roundabout): string {
   const raw = JSON.stringify(model);
