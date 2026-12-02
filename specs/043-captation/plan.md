@@ -6,6 +6,7 @@ Ajouter au parcours du giratoire un taux modifiable par branche entrante, puis m
 
 - Étendre prudemment le modèle de `src/features/multimodal/roundabout.ts` avec une donnée facultative par branche, sans remplacer les données existantes. Reprendre la gestion des données illisibles et des conflits.
 - Ajouter une étape dans `src/features/multimodal/RoundaboutPanel.tsx`, utilisable au clavier et sur mobile. Préserver la navigation et la sauvegarde précédentes.
+- Présenter les profils de la branche entrante dans un tableau à 12 lignes et une colonne par sortie, en conservant les valeurs, la provenance, la copie et les volumes estimés.
 - Calculer sans arrondir les valeurs intermédiaires ; distinguer zéro, absence et valeur invalide. Un taux ou volume manquant rend la contribution inconnue ; un total incomplet reste inconnu.
 - Indiquer l'hypothèse véhicules = voitures, la provenance du taux et le caractère estimé des résultats. Aucun taux inventé n'est prérempli.
 

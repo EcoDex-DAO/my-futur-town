@@ -12,6 +12,7 @@
 - Q : La première version comprend-elle la captation seule ou aussi l'occupation ? → R : La captation seule, d'abord.
 - Q : Sur quels flux appliquer le taux modifiable ? → R : Un sélecteur pour chaque branche.
 - Q : Comment traiter les volumes existants exprimés en véhicules ? → R : Les considérer comme des voitures pour le calcul, en affichant cette hypothèse.
+- Q : Comment rendre les profils horaires plus lisibles ? → R : Un tableau avec les tranches horaires en lignes et les autres branches en colonnes pour la branche entrante choisie.
 
 ## User Scenarios & Testing
 
