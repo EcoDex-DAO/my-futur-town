@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+
+for (const width of [1440, 390]) {
+  test(`giratoire fictif et conservation à ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route("https://tiles.openfreemap.org/styles/liberty", (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e5eee8" } }] } }));
+    await page.route("**/data/sibra.json", (route) => route.fulfill({ json: { metadata: { sourceUrl: "fixture", attribution: "fixture", license: "fixture", validFrom: "2026-01-01", validTo: "2026-12-31", generatedAt: "2026-01-01" }, lines: [] } }));
+    const project = JSON.stringify({ version: 1, projects: [{ id: "p", name: "Projet existant", parking: null, flows: [], zone: { kind: "polygon", points: [[6.13, 45.89], [6.131, 45.89], [6.131, 45.891], [6.13, 45.891]] } }] });
+    await page.addInitScript((value) => { localStorage.setItem("mft-tresums-projects-v1", value); localStorage.setItem("mft-traffic-v1:p", "donnée antérieure"); }, project);
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Chargement de la carte d’Annecy…")).toBeHidden({ timeout: 90000 });
+    await page.getByRole("button", { name: "Menu Trésums" }).click();
+    await page.getByRole("button", { name: "Ouvrir l’exemple" }).click();
+    const dialog = page.getByRole("dialog", { name: "Circulation autour du projet" });
+    await expect(dialog.getByRole("img", { name: /Schéma fictif/ })).toBeVisible();
+    await page.screenshot({ path: `specs/042-giratoire-fictif/captures/giratoire-${width}.png` });
+    await dialog.getByRole("button", { name: "Valider et continuer" }).click();
+    const userShares = dialog.getByRole("group", { name: "Catégories d’usagers (%)" });
+    await userShares.locator("input").first().fill("50");
+    await dialog.getByRole("button", { name: "Valider et continuer" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("100 %");
+    await userShares.locator("input").first().fill("");
+    await dialog.getByRole("button", { name: "Valider et continuer" }).click();
+    await expect(dialog.getByText(/Profils hypothétiques/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Retour" }).click();
+    await dialog.getByRole("button", { name: "Retour" }).click();
+    page.once("dialog", (confirmation) => confirmation.accept());
+    await dialog.getByRole("button", { name: "Fermer" }).click();
+    expect(await page.evaluate(() => localStorage.getItem("mft-tresums-projects-v1"))).toBe(project);
+    expect(await page.evaluate(() => localStorage.getItem("mft-traffic-v1:p"))).toBe("donnée antérieure");
+    expect(await page.evaluate(() => localStorage.getItem("mft-roundabout-v1:p"))).toBeNull();
+    await page.getByRole("button", { name: "Définir la circulation" }).click();
+    const first = dialog.getByRole("group", { name: "Branche 1" });
+    await first.getByLabel("Véhicules entrants par jour").fill("100");
+    await dialog.getByRole("button", { name: "Enregistrer le brouillon" }).click();
+    await expect(dialog.getByText("Giratoire enregistré dans ce navigateur.")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("mft-roundabout-v1:p"))).toContain('"volume":"100"');
+    await first.getByLabel("Véhicules entrants par jour").fill("200");
+    const other = await page.context().newPage();
+    await other.goto("/health", { waitUntil: "domcontentloaded" });
+    await other.evaluate(() => localStorage.setItem("mft-roundabout-v1:p", "modification concurrente"));
+    await dialog.getByRole("button", { name: "Enregistrer le brouillon" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("aucun écrasement");
+    expect(await page.evaluate(() => localStorage.getItem("mft-roundabout-v1:p"))).toBe("modification concurrente");
+    await other.close();
+    page.once("dialog", (confirmation) => confirmation.accept());
+    await dialog.getByRole("button", { name: "Fermer" }).click();
+    expect(await page.evaluate(() => localStorage.getItem("mft-tresums-projects-v1"))).toBe(project);
+    expect(await page.evaluate(() => localStorage.getItem("mft-traffic-v1:p"))).toBe("donnée antérieure");
+    expect(await page.evaluate(() => localStorage.getItem("mft-roundabout-v1:p"))).toBe("modification concurrente");
+  });
+}

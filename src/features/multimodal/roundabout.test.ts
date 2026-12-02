@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { defaultProfile, newRoundabout, readRoundabout, saveRoundabout, outgoing, sumPercent } from "./roundabout";
+
+describe("giratoire fictif", () => {
+  it("propose des profils exploratoires par tranche de deux heures totalisant 100 %", () => {
+    for (const day of ["lundi", "samedi", "dimanche"] as const) {
+      const p = defaultProfile(day);
+      expect(p).toHaveLength(12);
+      expect(p.reduce((a, b) => a + Number(b), 0)).toBeCloseTo(100);
+    }
+  });
+  it("garde les profils de chaque jour, branche et usager indépendants", () => {
+    const model = newRoundabout();
+    model.branches[0].profiles.travail.lundi[0] = "99";
+    expect(model.branches[0].profiles.travail.mardi[0]).not.toBe("99");
+    expect(model.branches[0].profiles.transit.lundi[0]).not.toBe("99");
+    expect(model.branches[1].profiles.travail.lundi[0]).not.toBe("99");
+  });
+  it("garde les parts incomplètes inconnues, refuse les parts invalides", () => {
+    expect(sumPercent(["50", ""])).toBe("unknown");
+    expect(sumPercent(["50", "49"])).toBe("invalid");
+    expect(sumPercent(["50", "50"])).toBe("valid");
+    expect(sumPercent(["-1", "101"])).toBe("invalid");
+  });
+  it("calcule les sorties sans compter deux fois ni supposer un croisement usager-destination", () => {
+    const model = newRoundabout();
+    const [a, b, c] = model.branches;
+    a.volume = "100"; b.volume = "200"; c.volume = "0";
+    a.destinations = { [b.id]: "30", [c.id]: "20", parking: "50", unknown: "0" };
+    b.destinations = { [a.id]: "50", [c.id]: "20", parking: "30", unknown: "0" };
+    c.destinations = { [a.id]: "0", [b.id]: "0", parking: "100", unknown: "0" };
+    expect(outgoing(model, b.id)).toBe(30);
+    expect(outgoing(model, a.id)).toBe(100);
+    b.destinations = { [a.id]: "50", [c.id]: "20", parking: "20", unknown: "10" };
+    expect(outgoing(model, a.id)).toBeNull();
+    b.destinations.unknown = "";
+    expect(outgoing(model, a.id)).toBeNull();
+  });
+  it("conserve les autres clés et refuse les conflits", () => {
+    const values = new Map([["projet", "ancien"]]);
+    const storage: Storage = { get length() { return values.size; }, getItem: (key) => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value); }, removeItem: (key) => { values.delete(key); }, clear: () => values.clear(), key: (index) => [...values.keys()][index] ?? null };
+    const model = newRoundabout();
+    const raw = saveRoundabout(storage, "roundabout:p", null, model);
+    expect(readRoundabout(raw)).toEqual(model);
+    expect(values.get("projet")).toBe("ancien");
+    expect(() => saveRoundabout(storage, "roundabout:p", null, model)).toThrow("Conflit");
+    expect(values.get("roundabout:p")).toBe(raw);
+    model.branches[0].id = "parking";
+    expect(() => readRoundabout(JSON.stringify(model))).toThrow();
+  });
+});
