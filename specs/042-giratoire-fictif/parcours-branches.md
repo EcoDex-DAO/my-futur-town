@@ -17,9 +17,9 @@ Ajouter des champs optionnels indépendants au modèle existant, préserver les 
 ## Tâches
 
 - [x] Ajouter les champs indépendants et le calcul prudent des sorties.
-- [ ] Terminer la validation des profils et leur stockage, y compris les données corrompues.
-- [ ] Remplacer les étapes 2 et 3 et ajouter copie, provenance et validation.
-- [ ] Vérifier sauvegarde, reprise, conflits, données anciennes et erreurs.
-- [ ] Exécuter tests, build et parcours navigateur ordinateur/mobile.
+- [x] Terminer la validation des profils et leur stockage, y compris les données corrompues.
+- [x] Remplacer les étapes 2 et 3 et ajouter copie, provenance et validation.
+- [x] Vérifier sauvegarde, reprise, conflits, données anciennes et erreurs.
+- [x] Exécuter tests, build et parcours navigateur ordinateur/mobile.
 
-Cette livraison est partielle : l'interface existante présente encore l'ancien parcours et ne doit pas être considérée comme conforme à la décision.
+Le travail reste partiel au regard de l'issue : les flux du parking et l'occupation sur plusieurs jours feront l'objet d'étapes ultérieures. Les anciennes données sont conservées sans transformation automatique en mouvements.

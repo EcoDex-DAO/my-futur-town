@@ -21,6 +21,23 @@ describe("giratoire fictif", () => {
     expect(restored.branches[0].destinations[b.id]).toBe("99");
     expect(restored.branches[0].movements?.[b.id]).toBe("33.3");
   });
+  it("reprend les anciens profils et enregistre indépendamment un profil de mouvement partiel", () => {
+    const old = newRoundabout();
+    const [a, b] = old.branches;
+    a.users.travail = "42";
+    a.destinations[b.id] = "17";
+    a.profiles.travail.lundi[0] = "9";
+    const legacy = JSON.stringify(old);
+    const restored = readRoundabout(legacy);
+    restored.branches[0].movementProfiles = { [b.id]: { shares: ["1", ...Array(11).fill("")], source: "hypothèse" } };
+    const saved = readRoundabout(JSON.stringify(restored));
+    expect(saved.branches[0].users.travail).toBe("42");
+    expect(saved.branches[0].destinations[b.id]).toBe("17");
+    expect(saved.branches[0].profiles.travail.lundi[0]).toBe("9");
+    expect(saved.branches[0].movementProfiles?.[b.id].shares[1]).toBe("");
+    expect(sumPercent(saved.branches[0].movementProfiles![b.id].shares)).toBe("unknown");
+    expect(() => readRoundabout(JSON.stringify({ ...saved, branches: [{ ...saved.branches[0], movementProfiles: { [b.id]: { shares: ["1"], source: "hypothèse" } } }, ...saved.branches.slice(1)] }))).toThrow();
+  });
   it("propose des profils exploratoires par tranche de deux heures totalisant 100 %", () => {
     for (const day of ["lundi", "samedi", "dimanche"] as const) {
       const p = defaultProfile(day);

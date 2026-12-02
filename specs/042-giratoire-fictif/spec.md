@@ -1,5 +1,7 @@
 # Trafic : giratoire fictif — issue #59
 
+**Révision du propriétaire :** le parcours des étapes 2 et 3 ci-dessous est remplacé par [parcours-branches.md](parcours-branches.md). Le texte initial est conservé pour l'historique et les données associées.
+
 ## Parcours validé
 
 Une fenêtre dédiée représente les deux giratoires proches des parkings par un seul rond-point fictif, sans exiger de sélectionner des tronçons. L’utilisateur valide chaque étape avant de poursuivre et peut revenir en arrière sans perte.
