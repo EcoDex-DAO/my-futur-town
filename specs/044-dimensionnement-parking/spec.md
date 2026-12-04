@@ -31,7 +31,7 @@ Les calculs devront être vérifiés sur les bornes, les arrondis, les valeurs i
 
 ## Prochaines étapes
 
-Le dimensionnement et la répartition sont proposés pour essai. Les hypothèses ne constituent ni un calcul d'occupation ni une validation de faisabilité. Le volume 3D existant n'est pas automatiquement relié au nouveau calcul ; la hauteur affichée est numérique.
+Le dimensionnement et la répartition sont proposés pour essai. Les hypothèses ne constituent ni un calcul d'occupation ni une validation de faisabilité. Le parking est représenté par un volume 3D simplifié couvrant la zone du projet sélectionné et utilisant la hauteur calculée ; il ne décrit ni la surface effectivement construite, ni les rampes ou l'architecture. L'exemple sans zone ne génère pas de volume.
 
 ## Vérification
 
