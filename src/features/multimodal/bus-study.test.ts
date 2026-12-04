@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capturedBusDemandByPeriod, estimateBusReinforcement } from "./bus-study";
+import { capturedBusDemandByPeriod, estimateBusReinforcement, compareBusSchedule } from "./bus-study";
 import { newRoundabout } from "./roundabout";
 
 describe("étude de desserte", () => {
@@ -32,5 +32,14 @@ describe("étude de desserte", () => {
     expect(estimateBusReinforcement({ ...inputs, existingDeparturesPerHour: 1.5 }).error).not.toBeNull();
     expect(estimateBusReinforcement({ ...inputs, cycleMinutes: -1 }).error).not.toBeNull();
     expect(estimateBusReinforcement({ ...inputs, additionalFraction: 0 }).departures).toBe(0);
+  });
+});
+
+describe("comparaison de cadence", () => {
+  it("sépare les lacunes de cadence, la capacité inconnue et les cycles", () => {
+    expect(compareBusSchedule(0, 30, [0, 60], 100, null, 50, 90)).toMatchObject({ missing: [30, 90], count: null, vehicles: null, maxGap: 60 });
+    expect(compareBusSchedule(0, 30, [0, 60], 100, 0, 50, 90)).toMatchObject({ missing: [30, 90], count: 2, vehicles: 2 });
+    expect(compareBusSchedule(0, 30, [], 0, 0, 50, 30)).toMatchObject({ count: 4, vehicles: 1 });
+    expect(compareBusSchedule(0, 0, [], 0, 0, 50, 30)).toBeNull();
   });
 });

@@ -9,3 +9,9 @@
 - [ ] T006 Relier la demande et les estimations de départs et véhicules au parcours du projet après validation de leur portée.
 - [ ] T007 Vérifier la sauvegarde, les anciens projets, les conflits et le parcours sur ordinateur et mobile.
 - [ ] T008 Vérifier les tests, le build et la cohérence du cadrage avant revue.
+
+## Complément #90
+
+- [x] T010 Relier la demande du projet, en lecture seule, au jour et à la tranche étudiés.
+- [x] T011 Comparer les courses compatibles à la cadence et estimer les renforts avec leurs hypothèses.
+- [ ] T012 Vérifier calculs, préservation des données et affichage ordinateur/mobile.

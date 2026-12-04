@@ -15,3 +15,7 @@
 - Ne pas présenter un trajet proposé comme réalisable ou un nombre de passages comme une capacité disponible.
 - Les itinéraires et correspondances après la gare restent à définir avec le propriétaire et Brain.
 - Les fonctions de calcul préparatoires sont isolées ; elles ne sont pas encore reliées à l'interface ni aux projets enregistrés.
+
+## Plan #90
+
+Lire la demande enregistrée sans écriture ; choisir les arrêts, le sens et la tranche ; comparer les horaires compatibles à une grille de cadence ; calculer séparément les places libres supposées, les départs supplémentaires et le maximum de cycles simultanés. Signaler les données manquantes et tester les limites. Aucun résultat ne garantit les correspondances ou une exploitation réelle.
