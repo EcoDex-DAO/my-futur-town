@@ -1,7 +1,94 @@
 import { describe, expect, it } from "vitest";
-import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing, defaultParkingDesign } from "./roundabout";
 
 describe("giratoire fictif", () => {
+  it("propose des hypothèses sans inventer la surface d'une zone inconnue", () => {
+    expect(defaultParkingSizing(null)).toEqual({ coefficient: "0.5", areaPerLevel: "", areaPerSpace: "25", levelHeight: "3", design: defaultParkingDesign() });
+    expect(defaultParkingSizing(1000).areaPerLevel).toBe("800");
+    expect(defaultParkingSizing(NaN).areaPerLevel).toBe("");
+    expect(readRoundabout(JSON.stringify(newRoundabout())).parkingSizing).toBeUndefined();
+  });
+  it("réserve la rampe et les accès et distingue les places adaptées sans modifier les anciens calculs", () => {
+    const model = newRoundabout();
+    model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    const design = defaultParkingDesign();
+    model.parkingSizing = { coefficient: "0.5", areaPerLevel: "250", areaPerSpace: "25", levelHeight: "3", design };
+    expect(calculateCaptureSizing(model)).toEqual({ spaces: 15, ordinary: 14, pmr: 1, levels: 4, height: 12, rampLength: 20, rampArea: 70, error: null });
+    design.pmrPercent = "";
+    expect(calculateCaptureSizing(model).levels).toBeNull();
+    design.pmrPercent = "2";
+    design.rampSlope = "0";
+    expect(calculateCaptureSizing(model).error).not.toBeNull();
+    design.rampSlope = "15";
+    design.accessArea = "180";
+    expect(calculateCaptureSizing(model).error).toContain("rampe et les accès");
+    design.accessArea = "250";
+    expect(calculateCaptureSizing(model).error).toContain("surface d’accès");
+    design.accessArea = "50";
+    design.pmrArea = "20";
+    expect(calculateCaptureSizing(model).error).not.toBeNull();
+    design.pmrArea = "33";
+    model.parkingSizing.coefficient = "0.1";
+    expect(calculateCaptureSizing(model).levels).toBe(1);
+    model.parkingSizing.coefficient = "0";
+    expect(calculateCaptureSizing(model).height).toBe(0);
+    expect(readRoundabout(JSON.stringify(model)).parkingSizing?.design).toEqual(model.parkingSizing.design);
+    const old = { ...model.parkingSizing, design: undefined };
+    model.parkingSizing = old;
+    expect(readRoundabout(JSON.stringify(model)).parkingSizing?.design).toBeUndefined();
+  });
+  it("répartit les personnes estimées sans inventer les parts inconnues", () => {
+    const model = newRoundabout();
+    model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    model.captureModes = { peoplePerCar: "1.5", bus: "40", bike: "20", walking: "" };
+    expect(calculateCaptureModes(model)).toEqual({ people: 45, bus: 18, bike: 9, walking: null, remaining: null, error: null });
+    model.captureModes.walking = "10";
+    expect(calculateCaptureModes(model).remaining).toBe(13.5);
+    expect(readRoundabout(JSON.stringify(model)).captureModes).toEqual(model.captureModes);
+    model.captureModes.walking = "50";
+    expect(calculateCaptureModes(model).error).not.toBeNull();
+    expect(() => readRoundabout(JSON.stringify({ ...model, captureModes: { bus: "40" } }))).toThrow();
+  });
+  it("dimensionne le parking avec des hypothèses explicites et arrondit les niveaux", () => {
+    const model = newRoundabout();
+    model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    expect(calculateCaptureSizing(model).spaces).toBeNull();
+    model.parkingSizing = { coefficient: "0.5", areaPerLevel: "100", areaPerSpace: "25", levelHeight: "3" };
+    expect(calculateCaptureSizing(model)).toEqual({ spaces: 15, levels: 4, height: 12, error: null });
+    expect(readRoundabout(JSON.stringify(model)).parkingSizing).toEqual(model.parkingSizing);
+    model.parkingSizing.coefficient = "0";
+    expect(calculateCaptureSizing(model)).toEqual({ spaces: 0, levels: 0, height: 0, error: null });
+    model.parkingSizing.coefficient = "-1";
+    expect(calculateCaptureSizing(model).error).not.toBeNull();
+    model.parkingSizing.coefficient = "1";
+    model.parkingSizing.areaPerLevel = "1";
+    expect(calculateCaptureSizing(model).error).not.toBeNull();
+    model.branches[0].capture = undefined;
+    model.parkingSizing.areaPerLevel = "100";
+    expect(calculateCaptureSizing(model).spaces).toBeNull();
+    expect(() => readRoundabout(JSON.stringify({ ...model, parkingSizing: { coefficient: 2 } }))).toThrow();
+  });
+  it("estime la captation par branche et conserve les inconnues", () => {
+    const model = newRoundabout();
+    const [a, b, c] = model.branches;
+    a.volume = "1000"; a.capture = { rate: "5", source: "hypothèse" };
+    b.volume = "0"; b.capture = { rate: "0", source: "" };
+    c.volume = "100";
+    expect(captureEstimate(a)).toBe(50);
+    expect(captureEstimate(b)).toBe(0);
+    expect(captureTotal(model)).toBeNull();
+    c.capture = { rate: "12.5", source: "test" };
+    expect(captureTotal(model)).toBe(62.5);
+    c.capture.rate = "101";
+    expect(captureRateValid(c.capture.rate)).toBe(false);
+    expect(captureTotal(model)).toBeNull();
+    expect(captureRateValid("-1")).toBe(false);
+    expect(captureRateValid("0")).toBe(true);
+    const restored = readRoundabout(JSON.stringify(model));
+    expect(restored.branches[0].capture).toEqual({ rate: "5", source: "hypothèse" });
+    expect(() => readRoundabout(JSON.stringify({ ...model, branches: [{ ...a, capture: { rate: 5 } }, b, c] }))).toThrow();
+    expect(readRoundabout(JSON.stringify(newRoundabout())).branches[0].capture).toBeUndefined();
+  });
   it("sépare les mouvements des anciennes destinations et conserve les soldes inconnus", () => {
     const model = newRoundabout();
     const [a, b, c] = model.branches;

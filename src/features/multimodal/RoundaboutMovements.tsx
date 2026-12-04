@@ -17,22 +17,25 @@ export function MovementEditor({ model, updateBranch }: Props) {
 }
 
 export function ProfileEditor({ model, branch, updateBranch }: Props & { branch: Branch }) {
-  const [targetId, setTargetId] = useState("");
+  const [copySource, setCopySource] = useState("");
   const [copyTarget, setCopyTarget] = useState("");
   const exits = targets(model, branch);
-  const selected = exits.find((b) => b.id === targetId) ?? exits[0];
-  const profile = branch.movementProfiles?.[selected.id];
-  const share = branch.movements?.[selected.id] ?? "";
-  const volume = branch.volume.trim() && share.trim() ? Number(branch.volume) * Number(share) / 100 : null;
-  const setProfile = (p: { shares: string[]; source: string }) => updateBranch(branch.id, { movementProfiles: { ...branch.movementProfiles, [selected.id]: p } });
-  return <><h3>3. Profil par flux</h3><p>Chaque profil répartit le volume journalier en douze tranches de deux heures. Les valeurs sont des hypothèses modifiables, pas des comptages.</p>
-    <label className="project-field">Branche de sortie<select value={selected.id} onChange={(e) => setTargetId(e.target.value)}>{exits.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-    <p>Volume journalier : {volume === null ? "inconnu" : fmt(volume) + " véhicules/jour"}.</p>
-    {!profile && <button type="button" onClick={() => setProfile({ shares: Array(12).fill(""), source: "" })}>Définir ce profil</button>}
-    {profile && <><label className="project-field">Provenance ou hypothèse<input value={profile.source} placeholder="Hypothèse à préciser" onChange={(e) => setProfile({ ...profile, source: e.target.value })} /></label>
-      <div className="traffic-table-wrap"><table><thead><tr><th>Tranche</th><th>Part (%)</th><th>Véhicules estimés</th></tr></thead><tbody>{profile.shares.map((value, i) => <tr key={i}><th scope="row">{String(i * 2).padStart(2, "0")}–{String(i * 2 + 2).padStart(2, "0")} h</th><td><input aria-label={"Part " + (i * 2) + "–" + (i * 2 + 2) + " h"} type="number" min="0" max="100" step="any" value={value} onChange={(e) => { const shares = [...profile.shares]; shares[i] = e.target.value; setProfile({ ...profile, shares }); }} /></td><td>{volume === null || !value.trim() ? "inconnu" : fmt(volume * Number(value) / 100)}</td></tr>)}</tbody></table></div>
-      <p>Somme : {fmt(profile.shares.reduce((n, v) => n + (Number(v) || 0), 0))} % — {sumPercent(profile.shares) === "valid" ? "cohérent" : "incomplet ou invalide"}. Les valeurs affichées sont arrondies ; les calculs conservent les décimales.</p>
-      <label className="project-field">Copier vers<select value={copyTarget} onChange={(e) => setCopyTarget(e.target.value)}><option value="">Choisir un flux</option>{model.branches.flatMap((b) => targets(model, b).filter((t) => b.id !== branch.id || t.id !== selected.id).map((t) => <option key={b.id + "|" + t.id} value={b.id + "|" + t.id}>{b.name} vers {t.name}</option>))}</select></label>
-      <button type="button" disabled={!copyTarget || sumPercent(profile.shares) !== "valid"} onClick={() => { const [from, to] = copyTarget.split("|"); const target = model.branches.find((b) => b.id === from); if (!target || !targets(model, target).some((b) => b.id === to)) return; if (target.movementProfiles?.[to] && !window.confirm("Remplacer le profil de ce flux ?")) return; updateBranch(from, { movementProfiles: { ...target.movementProfiles, [to]: { shares: [...profile.shares], source: profile.source ? "Copie : " + profile.source : "Copie d’une hypothèse" } } }); }}>Copier le profil</button></>}
+  const source = exits.find((b) => b.id === copySource);
+  const sourceProfile = source ? branch.movementProfiles?.[source.id] : undefined;
+  const emptyProfile = () => ({ shares: Array<string>(12).fill(""), source: "" });
+  const setProfile = (id: string, profile: { shares: string[]; source: string }) => updateBranch(branch.id, { movementProfiles: { ...branch.movementProfiles, [id]: profile } });
+  const volumeFor = (id: string) => {
+    const share = branch.movements?.[id] ?? "";
+    return branch.volume.trim() && share.trim() ? Number(branch.volume) * Number(share) / 100 : null;
+  };
+  return <><h3>3. Profil par flux</h3><p>Pour chaque sortie depuis {branch.name}, répartissez le flux journalier entre les 12 tranches de deux heures. Chaque colonne doit totaliser 100 %. Les valeurs sont des hypothèses modifiables, pas des comptages. Sur petit écran, faites défiler le tableau horizontalement.</p>
+    <div className="traffic-table-wrap"><table aria-label={"Profils horaires depuis " + branch.name}><thead><tr><th scope="col">Tranche</th>{exits.map((exit) => <th scope="col" key={exit.id}>Vers {exit.name}<br /><small>Volume journalier : {volumeFor(exit.id) === null ? "inconnu" : fmt(volumeFor(exit.id)!) + " véhicules"}</small></th>)}</tr></thead>
+      <tbody>{Array.from({ length: 12 }, (_, i) => { const interval = `${String(i * 2).padStart(2, "0")}–${String(i * 2 + 2).padStart(2, "0")} h`; return <tr key={i}><th scope="row">{interval}</th>{exits.map((exit) => { const profile = branch.movementProfiles?.[exit.id]; const value = profile?.shares[i] ?? ""; const volume = volumeFor(exit.id); return <td key={exit.id}><input aria-label={"Vers " + exit.name + " : " + interval + " (%)"} type="number" min="0" max="100" step="any" placeholder="Inconnu" value={value} onChange={(e) => { const next = profile ?? emptyProfile(); const shares = [...next.shares]; shares[i] = e.target.value; setProfile(exit.id, { ...next, shares }); }} /><small>{volume === null || !value.trim() || !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100 ? "Véhicules : inconnu" : fmt(volume * Number(value) / 100) + " véhicules estimés"}</small></td>; })}</tr>; })}
+      <tr><th scope="row">Total</th>{exits.map((exit) => { const profile = branch.movementProfiles?.[exit.id]; return <td key={exit.id}>{profile ? fmt(profile.shares.reduce((n, v) => n + (Number(v) || 0), 0)) + " % — " + (sumPercent(profile.shares) === "valid" ? "cohérent" : "incomplet ou invalide") : "Inconnu"}</td>; })}</tr>
+      <tr><th scope="row">Provenance ou hypothèse</th>{exits.map((exit) => { const profile = branch.movementProfiles?.[exit.id]; return <td key={exit.id}><input aria-label={"Provenance vers " + exit.name} value={profile?.source ?? ""} placeholder="Hypothèse à préciser" onChange={(e) => setProfile(exit.id, { ...(profile ?? emptyProfile()), source: e.target.value })} /></td>; })}</tr></tbody></table></div>
+    <p>Les valeurs affichées sont arrondies ; les calculs conservent les décimales.</p>
+    <label className="project-field">Copier le profil depuis<select value={source?.id ?? ""} onChange={(e) => setCopySource(e.target.value)}><option value="">Choisir une sortie</option>{exits.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+    <label className="project-field">Copier vers<select value={copyTarget} onChange={(e) => setCopyTarget(e.target.value)}><option value="">Choisir un flux</option>{model.branches.flatMap((b) => targets(model, b).filter((t) => !source || b.id !== branch.id || t.id !== source.id).map((t) => <option key={b.id + "|" + t.id} value={b.id + "|" + t.id}>{b.name} vers {t.name}</option>))}</select></label>
+    <button type="button" disabled={!copyTarget || !sourceProfile || sumPercent(sourceProfile.shares) !== "valid"} onClick={() => { if (!sourceProfile || !source) return; const [from, to] = copyTarget.split("|"); const target = model.branches.find((b) => b.id === from); if (!target || !targets(model, target).some((b) => b.id === to) || (from === branch.id && to === source.id)) return; if (target.movementProfiles?.[to] && !window.confirm("Remplacer le profil de ce flux ?")) return; updateBranch(from, { movementProfiles: { ...target.movementProfiles, [to]: { shares: [...sourceProfile.shares], source: sourceProfile.source ? "Copie : " + sourceProfile.source : "Copie d’une hypothèse" } } }); }}>Copier le profil</button>
   </>;
 }
