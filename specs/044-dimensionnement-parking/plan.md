@@ -1,0 +1,5 @@
+# Plan de dimensionnement — issue #59
+
+Étendre le brouillon de circulation existant avec des hypothèses facultatives de dimensionnement et calculer la cible à partir de la captation journalière totale et d'un coefficient modifiable. Calculer ensuite le nombre minimal de niveaux et la hauteur à partir d'une surface par niveau, d'une surface par place et d'une hauteur par niveau, toutes modifiables et explicitement hypothétiques.
+
+Ajouter ensuite une répartition journalière des personnes captées avec un nombre de personnes par voiture modifiable et des parts bus, vélo et marche ; les valeurs inconnues et le solde demeurent explicites. Conserver la structure et les clés de stockage existantes, lire sans modification les anciens projets, refuser les conflits et ne rien préremplir automatiquement. Afficher les données manquantes, limites, unités et caractère indicatif ; ne pas calculer l'occupation. Vérifier les valeurs nulles, les bornes, les arrondis, l'absence de données et la persistance ; tester le parcours sur ordinateur et mobile.

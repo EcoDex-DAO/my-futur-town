@@ -1,7 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, captureTotal, captureRateValid } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes } from "./roundabout";
 
 describe("giratoire fictif", () => {
+  it("répartit les personnes estimées sans inventer les parts inconnues", () => {
+    const model = newRoundabout();
+    model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    model.captureModes = { peoplePerCar: "1.5", bus: "40", bike: "20", walking: "" };
+    expect(calculateCaptureModes(model)).toEqual({ people: 45, bus: 18, bike: 9, walking: null, remaining: null, error: null });
+    model.captureModes.walking = "10";
+    expect(calculateCaptureModes(model).remaining).toBe(13.5);
+    expect(readRoundabout(JSON.stringify(model)).captureModes).toEqual(model.captureModes);
+    model.captureModes.walking = "50";
+    expect(calculateCaptureModes(model).error).not.toBeNull();
+    expect(() => readRoundabout(JSON.stringify({ ...model, captureModes: { bus: "40" } }))).toThrow();
+  });
+  it("dimensionne le parking avec des hypothèses explicites et arrondit les niveaux", () => {
+    const model = newRoundabout();
+    model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    expect(calculateCaptureSizing(model).spaces).toBeNull();
+    model.parkingSizing = { coefficient: "0.5", areaPerLevel: "100", areaPerSpace: "25", levelHeight: "3" };
+    expect(calculateCaptureSizing(model)).toEqual({ spaces: 15, levels: 4, height: 12, error: null });
+    expect(readRoundabout(JSON.stringify(model)).parkingSizing).toEqual(model.parkingSizing);
+    model.parkingSizing.coefficient = "0";
+    expect(calculateCaptureSizing(model)).toEqual({ spaces: 0, levels: 0, height: 0, error: null });
+    model.parkingSizing.coefficient = "-1";
+    expect(calculateCaptureSizing(model).error).not.toBeNull();
+    model.parkingSizing.coefficient = "1";
+    model.parkingSizing.areaPerLevel = "1";
+    expect(calculateCaptureSizing(model).error).not.toBeNull();
+    model.branches[0].capture = undefined;
+    model.parkingSizing.areaPerLevel = "100";
+    expect(calculateCaptureSizing(model).spaces).toBeNull();
+    expect(() => readRoundabout(JSON.stringify({ ...model, parkingSizing: { coefficient: 2 } }))).toThrow();
+  });
   it("estime la captation par branche et conserve les inconnues", () => {
     const model = newRoundabout();
     const [a, b, c] = model.branches;

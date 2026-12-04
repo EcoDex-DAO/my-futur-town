@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ROUNDABOUT_EXAMPLE_KEY, newBranch, newRoundabout, movementStatus, readRoundabout, roundaboutKey, saveRoundabout, sumPercent, captureEstimate, captureRateValid, captureTotal, type Branch, type Roundabout } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, newBranch, newRoundabout, movementStatus, readRoundabout, roundaboutKey, saveRoundabout, sumPercent, captureEstimate, captureRateValid, captureTotal, calculateCaptureSizing, calculateCaptureModes, type Branch, type Roundabout } from "./roundabout";
 import { MovementEditor, ProfileEditor } from "./RoundaboutMovements";
 
 const numeric = (value: string) => value.trim() === "" || Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -18,6 +18,10 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
   const dialog = useRef<HTMLDialogElement>(null);
   const key = example ? ROUNDABOUT_EXAMPLE_KEY : roundaboutKey(projectId);
   const branch = model.branches.find((item) => item.id === branchId) ?? model.branches[0];
+  const sizing = model.parkingSizing ?? { coefficient: "", areaPerLevel: "", areaPerSpace: "", levelHeight: "" };
+  const sizingResult = calculateCaptureSizing(model);
+  const modes = model.captureModes ?? { peoplePerCar: "", bus: "", bike: "", walking: "" };
+  const modeResult = calculateCaptureModes(model);
   const destinationKeys = (b: Branch) => model.branches.filter((item) => item.id !== b.id).map((item) => item.id);
   useEffect(() => { onEditingChange(opened && dirty); return () => onEditingChange(false); }, [opened, dirty, onEditingChange]);
   useEffect(() => { if (!dirty) return; const listener = (event: BeforeUnloadEvent) => event.preventDefault(); window.addEventListener("beforeunload", listener); return () => window.removeEventListener("beforeunload", listener); }, [dirty]);
@@ -39,6 +43,8 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
   const next = () => {
     if (step === 1 && (model.branches.length < 2 || model.branches.some((b) => !b.name.trim() || !numeric(b.volume)))) { setError("Indiquez au moins deux branches nommées et des volumes positifs ou laissés inconnus."); return; }
     if (step === 2 && model.branches.some((b) => movementStatus(b, model.branches) === "invalid")) { setError("Les parts doivent être comprises entre 0 et 100 % et leur somme ne peut pas dépasser 100 %."); return; }
+    if (step === 4 && model.branches.some((b) => !captureRateValid(b.capture?.rate ?? ""))) { setError("Chaque taux doit être compris entre 0 et 100 % ou laissé inconnu."); return; }
+    if (step === 5 && sizingResult.error) { setError(sizingResult.error); return; }
     setStep(step + 1); setError("");
   };
   const profilesValid = model.branches.every((b) => destinationKeys(b).every((id) => {
@@ -52,7 +58,7 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
     <button type="button" disabled={blocked} onClick={open}>{example ? "Ouvrir l’exemple" : "Définir la circulation"}</button>
     {!opened && error && <p role="alert">{error}</p>}
     {opened && <dialog ref={dialog} className="roundabout-dialog" aria-labelledby="roundabout-title" onCancel={(event) => { event.preventDefault(); close(); }}>
-      <header className="roundabout-header"><div><h2 id="roundabout-title">Circulation autour du projet</h2><p>Rond-point fictif · Étape {step} sur 4</p></div><button type="button" onClick={close}>Fermer</button></header>
+      <header className="roundabout-header"><div><h2 id="roundabout-title">Circulation autour du projet</h2><p>Rond-point fictif · Étape {step} sur 6</p></div><button type="button" onClick={close}>Fermer</button></header>
       <div className="roundabout-body">
         <p>Les deux giratoires sont représentés par un seul point fictif. Les branches sont des directions d’étude, pas des tracés vérifiés ni des comptages.</p>
         {step === 1 && <><h3>1. Branches et véhicules entrants</h3><p>Ajoutez ou renommez les branches. Laissez vide une donnée inconnue ; zéro signifie aucun véhicule.</p>
@@ -65,9 +71,20 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
         {step === 4 && <><h3>4. Captation journalière</h3><p>Pour ce calcul, les véhicules entrants sont considérés comme des voitures. C’est une hypothèse : le résultat est une estimation, pas un comptage ni le nombre de places occupées.</p><p>Choisissez un taux pour chaque branche. Laissez vide si le taux est inconnu ; 0 % signifie aucune voiture captée.</p>
           {model.branches.map((b) => { const estimate = captureEstimate(b); const rate = b.capture?.rate ?? ""; return <fieldset key={b.id} className="roundabout-branch"><legend>{b.name}</legend><p>Flux entrant : {b.volume.trim() ? `${b.volume} véhicules/jour` : "inconnu"}</p><label>Taux de captation (%)<input type="number" min="0" max="100" step="any" placeholder="Inconnu" value={rate} aria-invalid={!captureRateValid(rate)} onChange={(e) => updateBranch(b.id, { capture: { rate: e.target.value, source: b.capture?.source ?? "" } })} /></label>{!captureRateValid(rate) && <p role="alert">Le taux doit être compris entre 0 et 100 %.</p>}<label>Provenance du taux ou hypothèse<input placeholder="Hypothèse à préciser" value={b.capture?.source ?? ""} onChange={(e) => updateBranch(b.id, { capture: { rate, source: e.target.value } })} /></label><p>Captation estimée : {estimate === null ? "inconnue" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(estimate)} voitures/jour`}</p></fieldset>; })}
           <p><strong>Total estimé : {captureTotal(model) === null ? "inconnu (données incomplètes)" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(captureTotal(model)!)} voitures/jour`}</strong></p></>}
+        {step === 5 && <><h3>5. Hauteur indicative du parking</h3><p>Le coefficient est une hypothèse : il convertit les voitures captées par jour en places cibles. Ce n’est pas un calcul d’occupation ni une mesure. Les dimensions sont indicatives et ne garantissent pas la faisabilité.</p>
+          <p>Captation estimée : {captureTotal(model) === null ? "inconnue" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(captureTotal(model)!)} voitures/jour`}</p>
+          {([ ["coefficient", "Coefficient (places par voiture captée par jour)", "100"], ["areaPerLevel", "Surface utilisable par niveau (m²)", "1000000"], ["areaPerSpace", "Surface par place, circulation comprise (m²)", "1000"], ["levelHeight", "Hauteur par niveau (m)", "20"] ] as const).map(([field, label, max]) => <label className="project-field" key={field}>{label}<input type="number" min="0" max={max} step="any" placeholder="Inconnu" value={sizing[field]} onChange={(event) => change({ ...model, parkingSizing: { ...sizing, [field]: event.target.value } })} /></label>)}
+          {sizingResult.error && <p role="alert">{sizingResult.error}</p>}
+          <p>Capacité cible : <strong>{sizingResult.spaces === null ? "inconnue" : `${sizingResult.spaces} places`}</strong></p><p>Niveaux nécessaires : <strong>{sizingResult.levels === null ? "inconnus" : sizingResult.levels}</strong></p><p>Hauteur indicative : <strong>{sizingResult.height === null ? "inconnue" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(sizingResult.height)} m`}</strong></p>
+          <p>Les niveaux sont arrondis au supérieur. La surface par niveau doit exclure les espaces non compris dans le ratio par place. La hauteur ne représente pas un plan architectural.</p></>}
+        {step === 6 && <><h3>6. Répartition des usagers</h3><p>Estimation journalière des personnes arrivant dans les voitures captées. Saisissez des hypothèses modifiables ; ce ne sont ni des comptages ni des mesures du report modal. Une valeur vide reste inconnue.</p>
+          {([ ["peoplePerCar", "Personnes par voiture captée", "20"], ["bus", "Part prenant le bus (%)", "100"], ["bike", "Part prenant le vélo (%)", "100"], ["walking", "Part allant à pied (%)", "100"] ] as const).map(([field, label, max]) => <label className="project-field" key={field}>{label}<input type="number" min="0" max={max} step="any" placeholder="Inconnu" value={modes[field]} onChange={(event) => change({ ...model, captureModes: { ...modes, [field]: event.target.value } })} /></label>)}
+          {modeResult.error && <p role="alert">{modeResult.error}</p>}
+          {([ ["people", "Personnes estimées"], ["bus", "Bus"], ["bike", "Vélo"], ["walking", "Marche"], ["remaining", "Autres ou non attribuées"] ] as const).map(([key, label]) => <p key={key}>{label} : <strong>{modeResult[key] === null ? "inconnu" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(modeResult[key]!)} personnes/jour`}</strong></p>)}
+          <p>Les parts connues ne peuvent pas dépasser 100 %. Le solde reste inconnu tant que toutes les parts ne sont pas renseignées.</p></>}
         {error && <p role={error.includes("enregistré dans ce navigateur") ? "status" : "alert"}>{error}</p>}
       </div>
-      <footer className="roundabout-footer">{step > 1 && <button type="button" onClick={() => { setStep(step - 1); setError(""); }}>Retour</button>}{step < 3 && <button type="button" onClick={next}>Valider et continuer</button>}{step === 3 && <button type="button" disabled={!profilesValid} onClick={next}>Valider et continuer</button>}{step === 4 && <button type="button" disabled={model.branches.some((b) => !captureRateValid(b.capture?.rate ?? ""))} onClick={save}>Valider et enregistrer</button>}<button type="button" disabled={!dirty && (!example || hasSaved)} onClick={save}>{example ? "Enregistrer le brouillon d’exemple" : "Enregistrer le brouillon"}</button>{step === 3 && !profilesValid && <span>Complétez chaque profil commencé et chaque flux connu non nul avant validation.</span>}{example && <span>Zone inconnue · stockage distinct de vos projets.</span>}</footer>
+      <footer className="roundabout-footer">{step > 1 && <button type="button" onClick={() => { setStep(step - 1); setError(""); }}>Retour</button>}{step < 3 && <button type="button" onClick={next}>Valider et continuer</button>}{step === 3 && <button type="button" disabled={!profilesValid} onClick={next}>Valider et continuer</button>}{(step === 4 || step === 5) && <button type="button" onClick={next}>Valider et continuer</button>}{step === 6 && <button type="button" disabled={!!modeResult.error} onClick={save}>Valider et enregistrer</button>}<button type="button" disabled={!dirty && (!example || hasSaved)} onClick={save}>{example ? "Enregistrer le brouillon d’exemple" : "Enregistrer le brouillon"}</button>{step === 3 && !profilesValid && <span>Complétez chaque profil commencé et chaque flux connu non nul avant validation.</span>}{example && <span>Zone inconnue · stockage distinct de vos projets.</span>}</footer>
     </dialog>}
   </section>;
 }
