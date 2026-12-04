@@ -21,6 +21,11 @@ describe("desserte de la gare", () => {
     expect(stationService(schedule, selection)).toEqual({ status: "ok", passages: [{ tripId: "aller", lineId: "26", variantId: "aller", directionId: "1", fromStop: "TRE", toStop: "GARE", departure: 28800, arrival: 29400 }] });
     expect(stationService(schedule, { ...selection, fromStops: ["GARE"], stationStops: ["TRE"] })).toMatchObject({ status: "ok", passages: [{ tripId: "retour" }] });
   });
+  it("exige chaque arrêt intermédiaire dans le bon ordre", () => {
+    const withStops = { ...schedule, trips: [trip("via", [stop("TRE", 28800), stop("A", 28900), stop("B", 29000), stop("GARE", 29400)])] };
+    expect(stationService(withStops, { ...selection, viaStops: ["A", "B"] })).toMatchObject({ status: "ok", passages: [{ tripId: "via" }] });
+    expect(stationService(withStops, { ...selection, viaStops: ["B", "A"] })).toEqual({ status: "ok", passages: [] });
+  });
   it("distingue service absent, calendrier manquant et date hors couverture", () => {
     expect(stationService(schedule, { ...selection, date: "2026-12-05" })).toEqual({ status: "ok", passages: [] });
     expect(stationService(schedule, { ...selection, date: "2026-12-06" })).toEqual({ status: "calendar_missing", passages: null });

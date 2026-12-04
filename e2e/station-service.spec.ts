@@ -11,13 +11,13 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "Menu Trésums" }).click();
     await page.getByText("Comparer les bus Trésum–gare").click();
     const panel = page.getByRole("region", { name: "Desserte théorique de la gare" });
-    await expect(panel.getByLabel("Jour de service")).toBeVisible({ timeout: 90000 });
-    await panel.getByLabel("Jour de service").fill("2026-12-04");
+    await expect(panel.getByLabel("Jour de service", { exact: true })).toBeVisible({ timeout: 90000 });
+    await panel.getByLabel("Jour de service", { exact: true }).fill("2026-12-04");
     await panel.getByLabel("Début de la plage de deux heures").selectOption("8");
     await panel.getByLabel("Arrêt de départ").selectOption("0:2TRE");
     await panel.getByLabel("Arrêt d’arrivée").selectOption("0:GSU3");
     const table = panel.getByRole("table");
-    await expect(table.getByRole("caption")).toContainText("Trésum vers gare");
+    await expect(table.getByRole("caption")).toContainText("0:2TRE");
     await expect(table.getByRole("row").filter({ hasText: "VIGNIERES" }).first()).toContainText("GARE QUAI SUD");
     await panel.getByLabel("Cadence souhaitée (minutes)").fill("5");
     await expect(panel.getByText(/Départs souhaités sans course proche/)).toBeVisible();
@@ -26,7 +26,7 @@ for (const width of [1440, 390]) {
     await panel.getByLabel("Trajet").selectOption("retour");
     await panel.getByLabel("Arrêt de départ").selectOption("0:GSU3");
     await panel.getByLabel("Arrêt d’arrivée").selectOption("0:2TRE");
-    await panel.getByLabel("Jour de service").fill("2027-01-01");
+    await panel.getByLabel("Jour de service", { exact: true }).fill("2027-01-01");
     await expect(panel.getByRole("status")).toContainText("hors couverture");
     expect(await page.evaluate(() => localStorage.getItem("mft-tresums-projects-v1"))).toBe(project);
   });

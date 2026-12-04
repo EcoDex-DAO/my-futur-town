@@ -6,8 +6,8 @@ export type StationServiceResult =
   | { status: "invalid_selection" | "out_of_coverage" | "calendar_missing"; passages: null };
 
 /** Jour de service GTFS : l'heure 25 désigne 01 h le lendemain, sans inclure automatiquement la veille. */
-export function stationService(schedule: Schedule, selection: { date: string; fromStops: string[]; stationStops: string[]; startHour: number; durationHours: number }): StationServiceResult {
-  const { date, fromStops, stationStops, startHour, durationHours } = selection;
+export function stationService(schedule: Schedule, selection: { date: string; fromStops: string[]; stationStops: string[]; startHour: number; durationHours: number; viaStops?: string[] }): StationServiceResult {
+  const { date, fromStops, stationStops, startHour, durationHours, viaStops = [] } = selection;
   const timestamp = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : NaN;
   if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date ||
       !fromStops.length || !stationStops.length || fromStops.some((id) => !id) || stationStops.some((id) => !id) ||
@@ -23,7 +23,13 @@ export function stationService(schedule: Schedule, selection: { date: string; fr
     for (let i = 0; i < trip.stops.length; i++) {
       const boarding = trip.stops[i];
       if (!from.has(boarding.stopId) || boarding.departure < start || boarding.departure >= end) continue;
-      const destination = trip.stops.slice(i + 1).find((stop) => stations.has(stop.stopId));
+      let next = i + 1;
+      for (const id of viaStops) {
+        const found = trip.stops.findIndex((stop, index) => index >= next && stop.stopId === id);
+        if (found < 0) { next = trip.stops.length; break; }
+        next = found + 1;
+      }
+      const destination = trip.stops.slice(next).find((stop) => stations.has(stop.stopId));
       if (!destination) continue;
       passages.push({ tripId: trip.id, lineId: trip.lineId, variantId: trip.variantId, directionId: trip.directionId, fromStop: boarding.stopId, toStop: destination.stopId, departure: boarding.departure, arrival: destination.arrival });
       break;

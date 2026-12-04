@@ -12,7 +12,7 @@
 La première liaison vise la gare d'Annecy : l'idée est d'y amener les usagers du parking pour faciliter leur correspondance vers leurs destinations finales. Les itinéraires et correspondances après la gare restent à étudier ; la gare n'est pas nécessairement leur destination finale.
 
 - Le propriétaire doit encore choisir les arrêts et trajets à étudier. Les variantes 26 et 27 de l'extrait local sont des pistes à examiner, pas des choix validés.
-- [NEEDS CLARIFICATION: Tous les usagers du parking doivent-ils prendre le bus pour la gare, ou les parts vélo et marche déjà saisies sont-elles conservées ?] Aucune répartition existante n'est modifiée en attendant.
+- Les parts marche, vélo et bus existantes sont conservées ; la demande de bus seule sert à l’étude.
 - Brain recommande de comparer d'abord l'offre existante, puis les variantes « renfort ou adaptation » et « nouvelle navette », sans modifier de ligne automatiquement. Il rappelle que les correspondances finales ne sont vérifiables que si les horaires, le jour, les quais et les temps de cheminement sont connus.
 
 ## Scénarios
@@ -42,8 +42,12 @@ La première liaison vise la gare d'Annecy : l'idée est d'y amener les usagers 
 
 ## Avancement
 
-Une première comparaison en lecture seule présente les courses Trésum–gare et gare–Trésum, avec jour de service, tranche de deux heures, départ et arrivée. Elle conserve les choix de mode et ne modifie aucune ligne. La liaison au dimensionnement, l'étude des renforts et des correspondances et la création éventuelle de navette restent à réaliser après clarification.
+Une première comparaison en lecture seule présente les courses Trésum–gare et gare–Trésum, avec jour de service, tranche de deux heures, départ et arrivée. Elle conserve les choix de mode et ne modifie aucune ligne. Une étude de renforts indicative est disponible ; la validation opérationnelle et les correspondances restent à étudier.
 
 ## Cadrage complémentaire — issue #90
 
 Les parts marche, vélo et bus enregistrées sont conservées. Pour le sens choisi, la demande bus du projet est estimée par tranche de deux heures à partir des profils enregistrés ; le lien effectif avec la gare reste une hypothèse. Les arrêts, la cadence et les places réellement libres sont à choisir ou renseigner ; les lignes 26 et 27 sont des pistes et Rythmo un repère de fréquence. La capacité GTFS et les correspondances demeurent inconnues. Le service existant n’est compté que pour les arrêts, le sens et le jour choisis. Les renforts et véhicules sont des estimations, sans modification de données ni affectation réelle.
+
+## Partie 6 validée — liaison théorique
+
+Définir indépendamment aller et retour : arrêt de parking existant ou proposé, destination et arrêts intermédiaires ordonnés. Calculer un trajet routier candidat par segment lorsque possible ; afficher distance, avertissements, durée estimée modifiable et total, sans inventer de variation temporelle. Comparer les lignes et courses passant par tous les arrêts existants dans le bon ordre et le sens choisi ; un arrêt proposé rend la compatibilité inconnue. Enregistrer explicitement les deux sens dans un stockage dédié au projet, avec protection des données illisibles et des écritures concurrentes. Aucune ligne ni répartition modale ne change. Les données réelles ne conditionnent pas la V0.

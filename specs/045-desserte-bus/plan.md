@@ -14,8 +14,18 @@
 - Aucun calcul d'occupation de parking ; pas de modification des parts modales existantes sans décision du propriétaire.
 - Ne pas présenter un trajet proposé comme réalisable ou un nombre de passages comme une capacité disponible.
 - Les itinéraires et correspondances après la gare restent à définir avec le propriétaire et Brain.
-- Les fonctions de calcul préparatoires sont isolées ; elles ne sont pas encore reliées à l'interface ni aux projets enregistrés.
+- Les renforts restent indicatifs et distincts de la validation de la liaison.
 
 ## Plan #90
 
 Lire la demande enregistrée sans écriture ; choisir les arrêts, le sens et la tranche ; comparer les horaires compatibles à une grille de cadence ; calculer séparément les places libres supposées, les départs supplémentaires et le maximum de cycles simultanés. Signaler les données manquantes et tester les limites. Aucun résultat ne garantit les correspondances ou une exploitation réelle.
+
+## Plan partie 6
+
+Conserver un document versionné distinct par identifiant de projet ; séparer les deux sens et leurs arrêts, géométries, durées et hypothèses. Réutiliser le calcul routier local par segment et les horaires GTFS en lecture seule. Invalider les trajets recalculés après modification des arrêts. Comparer tous les arrêts ordonnés dans les variantes et courses, et indiquer les données indisponibles. Valider sauvegarde, conflits, sens inverse, erreurs, tests et écrans étroits. La partie 7 demeure une étude distincte : pauses et renforts ne modifient pas la liaison enregistrée.
+
+## Analyse de cohérence partie 6
+
+- La sauvegarde reste distincte des projets et lignes existants, avec contrôle du contenu relu et du conflit entre onglets.
+- Les arrêts proposés ne sont pas assimilés à une absence de service GTFS ; les durées manuelles restent possibles sans données routières.
+- Chaque sens possède ses propres arrêts et segments ; le cycle de la partie 7 ajoute séparément les pauses. Les accès, conditions de montée, correspondances et faisabilité restent à valider.
