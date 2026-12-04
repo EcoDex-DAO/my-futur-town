@@ -1,0 +1,45 @@
+# Desserte bus du parking des Trésums — issue #59
+
+**Statut** : cadrage en cours · **Date** : 2026-12-04
+**Contexte** : [issue #59](https://github.com/EcoDex-DAO/my-futur-town/issues/59), [fiche #37](https://github.com/EcoDex-DAO/my-futur-town/issues/37), [PR #88 intégrée](https://github.com/EcoDex-DAO/my-futur-town/pull/88).
+
+## Objectif
+
+Étudier une liaison entre le parking et le réseau de bus, puis estimer les départs et véhicules nécessaires. Le propriétaire choisit le trajet, les arrêts et les hypothèses ; les outils de création de ligne et les scénarios existants restent accessibles et leurs données conservées.
+
+## Orientation du propriétaire et clarification
+
+La première liaison vise la gare d'Annecy : l'idée est d'y amener les usagers du parking pour faciliter leur correspondance vers leurs destinations finales. Les itinéraires et correspondances après la gare restent à étudier ; la gare n'est pas nécessairement leur destination finale.
+
+- [NEEDS CLARIFICATION: Quelles lignes, quels arrêts et quels trajets retenir concrètement pour rejoindre la gare ?] Les variantes 26 et 27 de l'extrait local sont des pistes à examiner, pas des choix validés.
+- [NEEDS CLARIFICATION: Tous les usagers du parking doivent-ils prendre le bus pour la gare, ou les parts vélo et marche déjà saisies sont-elles conservées ?] Aucune répartition existante n'est modifiée en attendant.
+- Brain recommande de comparer d'abord l'offre existante, puis les variantes « renfort ou adaptation » et « nouvelle navette », sans modifier de ligne automatiquement. Il rappelle que les correspondances finales ne sont vérifiables que si les horaires, le jour, les quais et les temps de cheminement sont connus.
+
+## Scénarios
+
+1. **Comprendre la demande** : consulter une estimation de voyageurs bus sur une plage de deux heures, à partir des hypothèses de trafic, de captation et de partage modal. Les profils incomplets ou incohérents restent inconnus. Le flux est supposé réparti uniformément dans la plage pour afficher une moyenne horaire : ce n'est pas une pointe mesurée.
+2. **Étudier une liaison** : identifier un départ et une destination, consulter ou créer une ligne dans les outils existants, puis associer explicitement la ligne retenue au projet. Un trajet calculé reste une proposition ; les accès et la desserte réelle sont à vérifier.
+3. **Estimer l'offre** : saisir pour le même sens, tronçon et créneau la demande de référence, l'offre existante, la capacité utile d'un bus et la durée d'un cycle aller-retour incluant retournements. Préciser quelle part des voyageurs issus du parking s'ajoute réellement à la demande de référence pour éviter un double comptage. Le résultat distingue voyageurs, départs supplémentaires et véhicules nécessaires, et reste une estimation théorique.
+4. **Reprendre son travail** : enregistrer et rouvrir les hypothèses explicitement, sans remplacer les projets ou scénarios existants ; les conflits, valeurs absentes et données illisibles sont signalés.
+
+## Règles
+
+- Ne pas calculer l'occupation du parking : cette étape a été reportée par le propriétaire.
+- Ne jamais traiter les passages horaires GTFS comme de la capacité disponible ou des données de fréquentation mesurée. Conserver source, date, sens, période et limites.
+- Pour toute option existante, vérifier que la course dessert bien l'arrêt de départ avant l'arrêt de gare et afficher séparément l'heure de départ et celle d'arrivée. Vérifier le retour dans l'autre sens ; ne pas garantir la montée, les correspondances ou l'accessibilité lorsque leurs données manquent.
+- Aucun total journalier n'est directement assimilé à un besoin horaire. Les valeurs sont calculées sans arrondi intermédiaire et les départs et véhicules sont arrondis au supérieur.
+- L'absence de service connue est distincte d'une offre inconnue. Les données manquantes ne deviennent pas des zéros.
+- Le nombre de véhicules est une estimation sous hypothèse de fréquence régulière, pas une affectation ni un planning ; pauses, dépôt, disponibilités et correspondances restent à vérifier.
+- Vérifier les profils, les sommes, les bornes, les valeurs nulles et inconnues, la sauvegarde, les conflits, les anciens projets, les erreurs de données, l'accessibilité et le parcours sur ordinateur et mobile.
+
+## Existant et limites
+
+- Le projet propose déjà un créateur de lignes et une estimation de renforts ; les hypothèses de ces outils ne doivent pas être recopiées ou écrasées automatiquement.
+- L'ancien estimateur de demande repose sur l'occupation du parking, hors périmètre actuel ; le nouveau calcul doit partir des flux de captation déjà définis.
+- La documentation [horaires GTFS](../../docs/offre-tresums-gtfs.md) décrit un extrait daté. Ses passages sont des horaires planifiés, pas une mesure de charge, et sa couverture doit être vérifiée pour le jour étudié.
+- Pour répartir les voyageurs par tranche, une hypothèse uniforme applique le taux de captation de chaque branche à chacun de ses mouvements et à toutes ses tranches ; les usagers retenus sont supposés prendre le bus pendant la même tranche. Les profils de circulation ne prouvent pas ces comportements, ni l'heure réelle de montée.
+- Dans l'extrait SIBRA local généré le 6 novembre 2026 et valable du 4 novembre au 20 décembre 2026, les variantes 26 vers Vignières et 27 vers Seynod Piscine passent par l'arrêt `0:2TRE` puis Hôtel de Ville, Bonlieu et la gare. Ce sont des pistes à examiner, sans choisir une ligne pour le propriétaire ni garantir l'accès depuis le parking. Voir [données SIBRA](../../docs/sibra-data.md).
+
+## Avancement
+
+Une première comparaison en lecture seule présente les courses Trésum–gare et gare–Trésum, avec jour de service, tranche de deux heures, départ et arrivée. Elle conserve les choix de mode et ne modifie aucune ligne. La liaison au dimensionnement, l'étude des renforts et des correspondances et la création éventuelle de navette restent à réaliser après clarification.

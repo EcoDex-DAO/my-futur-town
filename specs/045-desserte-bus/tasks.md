@@ -1,0 +1,11 @@
+# Tâches provisoires : desserte Trésums–gare
+
+- [x] T001 Recueillir la réponse de Brain, puis enregistrer les recommandations utiles dans `specs/045-desserte-bus/spec.md`.
+- [ ] T002 Confirmer les modes et la liaison, puis compléter les critères dans `specs/045-desserte-bus/spec.md`.
+- [x] T003 Préparer les calculs indépendants de demande et de renforts dans `src/features/multimodal/bus-study.ts`.
+- [x] T004 Vérifier les calculs et inconnues dans `src/features/multimodal/bus-study.test.ts`.
+- [x] T009 Comparer en lecture seule les courses existantes dans les deux sens, par jour et plage, avec `src/features/multimodal/station-service.ts` et `src/features/multimodal/StationServicePanel.tsx` ; vérifier l'ordre des arrêts et les jours inconnus.
+- [ ] T005 Définir et implémenter la sélection ou création de liaison et sa persistance après clarification.
+- [ ] T006 Relier la demande et les estimations de départs et véhicules au parcours du projet après validation de leur portée.
+- [ ] T007 Vérifier la sauvegarde, les anciens projets, les conflits et le parcours sur ordinateur et mobile.
+- [ ] T008 Vérifier les tests, le build et la cohérence du cadrage avant revue.
