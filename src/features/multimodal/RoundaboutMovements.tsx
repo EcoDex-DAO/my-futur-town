@@ -1,11 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { movementOutgoing, movementStatus, sumPercent, type Branch, type Roundabout } from "./roundabout";
+import { incomingProfileStatus, movementOutgoing, movementStatus, sumPercent, type Branch, type Roundabout } from "./roundabout";
 
 const fmt = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(n);
 const targets = (model: Roundabout, branch: Branch) => model.branches.filter((b) => b.id !== branch.id);
 type Props = { model: Roundabout; updateBranch: (id: string, patch: Partial<Branch>) => void };
+
+/** Profil du volume entrant total ; les anciens profils par mouvement restent distincts. */
+export function IncomingProfileEditor({ branch, updateBranch }: Pick<Props, "updateBranch"> & { branch: Branch }) {
+  const profile = branch.incomingProfile ?? { shares: Array<string>(12).fill(""), source: "" };
+  const volume = branch.volume.trim() && Number.isFinite(Number(branch.volume)) && Number(branch.volume) >= 0 ? Number(branch.volume) : null;
+  const update = (next: typeof profile) => updateBranch(branch.id, { incomingProfile: next });
+  return <><h3>3. Profil du flux entrant</h3><p>Répartissez le flux entrant journalier de {branch.name} entre les tranches de deux heures. Les cases vides restent inconnues ; les profils précédents par mouvement sont conservés séparément.</p>
+    <div className="traffic-table-wrap"><table aria-label={"Profil entrant de " + branch.name}><thead><tr><th>Tranche</th><th>Part du flux entrant</th><th>Véhicules estimés</th></tr></thead><tbody>
+      {profile.shares.map((value, index) => { const interval = `${String(index * 2).padStart(2, "0")}–${String(index * 2 + 2).padStart(2, "0")} h`; const number = value.trim() ? Number(value) : NaN; return <tr key={interval}><th scope="row">{interval}</th><td><input aria-label={"Profil entrant " + interval + " (%)"} type="number" min="0" max="100" step="any" placeholder="Inconnu" value={value} onChange={(event) => { const shares = [...profile.shares]; shares[index] = event.target.value; update({ ...profile, shares }); }} /></td><td>{volume === null || !Number.isFinite(number) || number < 0 || number > 100 ? "Inconnu" : fmt(volume * number / 100)}</td></tr>; })}
+    </tbody></table></div>
+    <p>Total : {incomingProfileStatus(profile) === "valid" ? "100 % — cohérent" : incomingProfileStatus(profile) === "invalid" ? "invalide : vérifiez les valeurs et le total" : "inconnu ou incomplet"}.</p>
+    <label className="project-field">Provenance du profil entrant<input value={profile.source} placeholder="Hypothèse à préciser" onChange={(event) => update({ ...profile, source: event.target.value })} /></label>
+  </>;
+}
 
 export function MovementEditor({ model, updateBranch }: Props) {
   return <><h3>2. Répartition entre branches</h3><p>Pour chaque entrée, indiquez les parts connues vers les autres branches. Le solde reste inconnu. Une branche de sortie n’est pas une destination finale. Sur petit écran, faites défiler le tableau horizontalement.</p>
