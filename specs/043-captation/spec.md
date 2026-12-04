@@ -5,6 +5,10 @@
 **Statut** : brouillon, méthode de captation à préciser  
 **Entrée** : [issue #59](https://github.com/EcoDex-DAO/my-futur-town/issues/59) ; répartition des flux validée par le propriétaire, livrée par la [PR #87](https://github.com/EcoDex-DAO/my-futur-town/pull/87).
 
+## Correction validée le 2026-12-05
+
+Les étapes 1 et 2 conservent les flux entrants journaliers et leurs répartitions vers les sorties. L’étape 3 décrit le profil du flux entrant total de chaque branche, indépendamment des anciens profils par mouvement. L’étape 4 applique un taux propre à chaque branche de sortie au flux sortant calculé à partir des entrées et des répartitions. Les anciennes hypothèses de captation sur les entrées, leurs sources et les profils par mouvement restent conservés sans copie ni conversion automatique ; les nouveaux profils et taux restent inconnus jusqu’à saisie. Les règles ci-dessous sur la captation entrante décrivent l’ancien comportement et sont remplacées par cette correction.
+
 ## Clarifications
 
 ### Session 2026-12-02

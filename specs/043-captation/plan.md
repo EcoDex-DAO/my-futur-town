@@ -15,3 +15,7 @@ Ajouter au parcours du giratoire un taux modifiable par branche entrante, puis m
 Préserver la carte autonome, les données personnelles et les sources. Vérifier calculs, bornes, absence, zéro, données anciennes, sauvegarde et conflits ; tester parcours et lisibilité sur bureau et mobile. Exécuter les tests et le build avant intégration. Aucune migration distante ni nouvelle source n'est prévue.
 
 La PR #87 est intégrée ; sa répartition et ses profils restent inchangés. Le taux porte sur le flux entrant total, sans déduire une destination finale. Une estimation de captation n'est ni un comptage, ni une prévision calibrée, ni une occupation de parking.
+
+## Correction du 2026-12-05
+
+Ajouter des champs distincts pour le profil entrant et le taux de sortie, sans modifier les anciennes valeurs ni leurs sources. Calculer chaque flux sortant à partir des entrées et des mouvements complets, puis appliquer le taux de cette sortie ; garder les résultats et dimensionnements inconnus lorsque les données nécessaires manquent. Conserver les anciens profils par mouvement consultables et les anciennes hypothèses clairement identifiées. Les champs non renseignés ne sont pas préremplis.
