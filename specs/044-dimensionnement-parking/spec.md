@@ -26,7 +26,7 @@ Les calculs devront être vérifiés sur les bornes, les arrondis, les valeurs i
 
 - La PR #88 fournit une estimation de captation en voitures par jour et conserve l'hypothèse explicite assimilant les véhicules saisis à des voitures. Elle reste en brouillon au moment de ce cadrage.
 - Le modèle existant calcule une capacité à partir du nombre de niveaux, de la surface par niveau et d'une surface par place ; la hauteur vaut niveaux × hauteur par niveau. Il ne calcule pas encore les niveaux à partir d'une capacité cible. Voir [parking-scenarios.md](../../docs/parking-scenarios.md).
-- Les valeurs historiques de surface et de hauteur sont des hypothèses ou des données transférées, pas des mesures du projet du propriétaire ; elles ne doivent pas préremplir son projet automatiquement.
+- À défaut de valeurs enregistrées, proposer des hypothèses modifiables : coefficient 0,5 non calibré, 80 % de la surface calculée de la zone sélectionnée, 25 m² par place (dégagement compris, repère Cerema) et 3 m par niveau (hypothèse). La surface reste inconnue sans zone valide. Les valeurs existantes, y compris les champs laissés vides, ne sont jamais remplacées automatiquement ; l'utilisateur peut compléter les seuls champs vides. Les valeurs proposées ne sont pas des mesures et ne sont enregistrées qu'à la demande de l'utilisateur.
 - Préserver les projets, scénarios, hypothèses de trafic et données existants. Ne pas présenter une hypothèse, un résultat calculé ou une représentation volumique comme une mesure, un plan architectural ou une validation de faisabilité.
 
 ## Prochaines étapes

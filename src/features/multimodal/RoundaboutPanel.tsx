@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ROUNDABOUT_EXAMPLE_KEY, newBranch, newRoundabout, movementStatus, readRoundabout, roundaboutKey, saveRoundabout, sumPercent, captureEstimate, captureRateValid, captureTotal, calculateCaptureSizing, calculateCaptureModes, type Branch, type Roundabout } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, newBranch, newRoundabout, movementStatus, readRoundabout, roundaboutKey, saveRoundabout, sumPercent, captureEstimate, captureRateValid, captureTotal, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing, type Branch, type Roundabout } from "./roundabout";
 import { MovementEditor, ProfileEditor } from "./RoundaboutMovements";
 
 const numeric = (value: string) => value.trim() === "" || Number.isFinite(Number(value)) && Number(value) >= 0;
 
-export function RoundaboutPanel({ projectId, blocked, onEditingChange, example = false }: { projectId: string; blocked: boolean; onEditingChange: (editing: boolean) => void; example?: boolean }) {
+export function RoundaboutPanel({ projectId, blocked, onEditingChange, example = false, projectArea = null }: { projectId: string; blocked: boolean; onEditingChange: (editing: boolean) => void; example?: boolean; projectArea?: number | null }) {
   const [opened, setOpened] = useState(false);
   const [model, setModel] = useState<Roundabout>(newRoundabout);
   const [step, setStep] = useState(1);
@@ -18,8 +18,8 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
   const dialog = useRef<HTMLDialogElement>(null);
   const key = example ? ROUNDABOUT_EXAMPLE_KEY : roundaboutKey(projectId);
   const branch = model.branches.find((item) => item.id === branchId) ?? model.branches[0];
-  const sizing = model.parkingSizing ?? { coefficient: "", areaPerLevel: "", areaPerSpace: "", levelHeight: "" };
-  const sizingResult = calculateCaptureSizing(model);
+  const sizing = model.parkingSizing ?? defaultParkingSizing(projectArea);
+  const sizingResult = calculateCaptureSizing({ ...model, parkingSizing: sizing });
   const modes = model.captureModes ?? { peoplePerCar: "", bus: "", bike: "", walking: "" };
   const modeResult = calculateCaptureModes(model);
   const destinationKeys = (b: Branch) => model.branches.filter((item) => item.id !== b.id).map((item) => item.id);
@@ -37,7 +37,7 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
   const change = (next: Roundabout) => { setModel(next); setDirty(true); setError(""); };
   const updateBranch = (id: string, patch: Partial<Branch>) => change({ ...model, branches: model.branches.map((b) => b.id === id ? { ...b, ...patch } : b) });
   const save = () => {
-    try { snapshot.current = saveRoundabout(localStorage, key, snapshot.current, model); setHasSaved(true); setDirty(false); setError(example ? "Brouillon d’exemple enregistré dans ce navigateur." : "Giratoire enregistré dans ce navigateur."); }
+    try { const savedModel = step >= 5 && !model.parkingSizing ? { ...model, parkingSizing: sizing } : model; snapshot.current = saveRoundabout(localStorage, key, snapshot.current, savedModel); setModel(savedModel); setHasSaved(true); setDirty(false); setError(example ? "Brouillon d’exemple enregistré dans ce navigateur." : "Giratoire enregistré dans ce navigateur."); }
     catch (e) { setError(e instanceof Error && e.message === "Conflit entre onglets" ? "Les données ont changé dans un autre onglet : aucun écrasement. Copiez votre saisie avant de recharger." : "Enregistrement impossible. Les données existantes restent intactes et votre saisie reste affichée."); }
   };
   const next = () => {
@@ -72,6 +72,9 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, example =
           {model.branches.map((b) => { const estimate = captureEstimate(b); const rate = b.capture?.rate ?? ""; return <fieldset key={b.id} className="roundabout-branch"><legend>{b.name}</legend><p>Flux entrant : {b.volume.trim() ? `${b.volume} véhicules/jour` : "inconnu"}</p><label>Taux de captation (%)<input type="number" min="0" max="100" step="any" placeholder="Inconnu" value={rate} aria-invalid={!captureRateValid(rate)} onChange={(e) => updateBranch(b.id, { capture: { rate: e.target.value, source: b.capture?.source ?? "" } })} /></label>{!captureRateValid(rate) && <p role="alert">Le taux doit être compris entre 0 et 100 %.</p>}<label>Provenance du taux ou hypothèse<input placeholder="Hypothèse à préciser" value={b.capture?.source ?? ""} onChange={(e) => updateBranch(b.id, { capture: { rate, source: e.target.value } })} /></label><p>Captation estimée : {estimate === null ? "inconnue" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(estimate)} voitures/jour`}</p></fieldset>; })}
           <p><strong>Total estimé : {captureTotal(model) === null ? "inconnu (données incomplètes)" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(captureTotal(model)!)} voitures/jour`}</strong></p></>}
         {step === 5 && <><h3>5. Hauteur indicative du parking</h3><p>Le coefficient est une hypothèse : il convertit les voitures captées par jour en places cibles. Ce n’est pas un calcul d’occupation ni une mesure. Les dimensions sont indicatives et ne garantissent pas la faisabilité.</p>
+          <p>Valeurs de départ modifiables : coefficient 0,5, hypothèse exploratoire non calibrée ; surface utilisable égale à 80 % de la zone du projet, hypothèse à vérifier ; 25 m² par place, dégagement compris, d’après le <a href="https://doc.cerema.fr/digitalCollection/DigitalCollectionAttachmentDownloadHandler.ashx?documentId=584694&amp;parentDocumentId=14411&amp;skipCopyright=true&amp;skipWatermark=true#page=64" target="_blank" rel="noreferrer">guide Cerema, p. 64</a> ; 3 m par niveau, hypothèse de simulation. Ces repères ne garantissent ni le nombre de places ni la conformité du projet.</p>
+          {projectArea === null && <p>La surface du projet est inconnue : renseignez la surface utilisable par niveau.</p>}
+          <button type="button" onClick={() => { const defaults = defaultParkingSizing(projectArea); change({ ...model, parkingSizing: { coefficient: sizing.coefficient.trim() ? sizing.coefficient : defaults.coefficient, areaPerLevel: sizing.areaPerLevel.trim() ? sizing.areaPerLevel : defaults.areaPerLevel, areaPerSpace: sizing.areaPerSpace.trim() ? sizing.areaPerSpace : defaults.areaPerSpace, levelHeight: sizing.levelHeight.trim() ? sizing.levelHeight : defaults.levelHeight } }); }}>Compléter les champs vides avec les valeurs proposées</button>
           <p>Captation estimée : {captureTotal(model) === null ? "inconnue" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(captureTotal(model)!)} voitures/jour`}</p>
           {([ ["coefficient", "Coefficient (places par voiture captée par jour)", "100"], ["areaPerLevel", "Surface utilisable par niveau (m²)", "1000000"], ["areaPerSpace", "Surface par place, circulation comprise (m²)", "1000"], ["levelHeight", "Hauteur par niveau (m)", "20"] ] as const).map(([field, label, max]) => <label className="project-field" key={field}>{label}<input type="number" min="0" max={max} step="any" placeholder="Inconnu" value={sizing[field]} onChange={(event) => change({ ...model, parkingSizing: { ...sizing, [field]: event.target.value } })} /></label>)}
           {sizingResult.error && <p role="alert">{sizingResult.error}</p>}

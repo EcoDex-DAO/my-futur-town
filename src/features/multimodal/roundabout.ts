@@ -13,6 +13,10 @@ export type Branch = {
 export type ParkingSizing = { coefficient: string; areaPerLevel: string; areaPerSpace: string; levelHeight: string };
 export type CaptureModes = { peoplePerCar: string; bus: string; bike: string; walking: string };
 export type Roundabout = { version: 1; branches: Branch[]; initialOccupancy: string; parkingSizing?: ParkingSizing; captureModes?: CaptureModes };
+/** Propositions exploratoires ; la surface provient du projet, jamais d'une emprise inventée. */
+export function defaultParkingSizing(zoneArea: number | null): ParkingSizing {
+  return { coefficient: "0.5", areaPerLevel: zoneArea !== null && Number.isFinite(zoneArea) && zoneArea > 0 ? String(Math.round(zoneArea * 0.8 * 100) / 100) : "", areaPerSpace: "25", levelHeight: "3" };
+}
 export const roundaboutKey = (projectId: string) => `mft-roundabout-v1:${projectId}`;
 /** A separate namespace prevents collisions with any user project identifier. */
 export const ROUNDABOUT_EXAMPLE_KEY = "mft-roundabout-example-v1";

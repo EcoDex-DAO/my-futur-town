@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing } from "./roundabout";
 
 describe("giratoire fictif", () => {
+  it("propose des hypothèses sans inventer la surface d'une zone inconnue", () => {
+    expect(defaultParkingSizing(null)).toEqual({ coefficient: "0.5", areaPerLevel: "", areaPerSpace: "25", levelHeight: "3" });
+    expect(defaultParkingSizing(1000).areaPerLevel).toBe("800");
+    expect(defaultParkingSizing(NaN).areaPerLevel).toBe("");
+    expect(readRoundabout(JSON.stringify(newRoundabout())).parkingSizing).toBeUndefined();
+  });
   it("répartit les personnes estimées sans inventer les parts inconnues", () => {
     const model = newRoundabout();
     model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
