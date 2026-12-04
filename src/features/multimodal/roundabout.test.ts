@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing, defaultParkingDesign } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, outgoingCaptureEstimate, incomingProfileStatus, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing, defaultParkingDesign } from "./roundabout";
+
+function completeFlows(model: ReturnType<typeof newRoundabout>) {
+  model.branches.forEach((b) => { b.volume = "100"; b.movements = Object.fromEntries(model.branches.filter((other) => other.id !== b.id).map((other) => [other.id, "50"])); b.outgoingCapture = { rate: "10", source: "hypothèse" }; });
+}
 
 describe("giratoire fictif", () => {
   it("propose des hypothèses sans inventer la surface d'une zone inconnue", () => {
@@ -10,7 +14,7 @@ describe("giratoire fictif", () => {
   });
   it("réserve la rampe et les accès et distingue les places adaptées sans modifier les anciens calculs", () => {
     const model = newRoundabout();
-    model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    completeFlows(model);
     const design = defaultParkingDesign();
     model.parkingSizing = { coefficient: "0.5", areaPerLevel: "250", areaPerSpace: "25", levelHeight: "3", design };
     expect(calculateCaptureSizing(model)).toEqual({ spaces: 15, ordinary: 14, pmr: 1, levels: 4, height: 12, rampLength: 20, rampArea: 70, error: null });
@@ -39,7 +43,7 @@ describe("giratoire fictif", () => {
   });
   it("répartit les personnes estimées sans inventer les parts inconnues", () => {
     const model = newRoundabout();
-    model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    completeFlows(model);
     model.captureModes = { peoplePerCar: "1.5", bus: "40", bike: "20", walking: "" };
     expect(calculateCaptureModes(model)).toEqual({ people: 45, bus: 18, bike: 9, walking: null, remaining: null, error: null });
     model.captureModes.walking = "10";
@@ -51,7 +55,7 @@ describe("giratoire fictif", () => {
   });
   it("dimensionne le parking avec des hypothèses explicites et arrondit les niveaux", () => {
     const model = newRoundabout();
-    model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    completeFlows(model);
     expect(calculateCaptureSizing(model).spaces).toBeNull();
     model.parkingSizing = { coefficient: "0.5", areaPerLevel: "100", areaPerSpace: "25", levelHeight: "3" };
     expect(calculateCaptureSizing(model)).toEqual({ spaces: 15, levels: 4, height: 12, error: null });
@@ -63,7 +67,7 @@ describe("giratoire fictif", () => {
     model.parkingSizing.coefficient = "1";
     model.parkingSizing.areaPerLevel = "1";
     expect(calculateCaptureSizing(model).error).not.toBeNull();
-    model.branches[0].capture = undefined;
+    model.branches[0].outgoingCapture = undefined;
     model.parkingSizing.areaPerLevel = "100";
     expect(calculateCaptureSizing(model).spaces).toBeNull();
     expect(() => readRoundabout(JSON.stringify({ ...model, parkingSizing: { coefficient: 2 } }))).toThrow();
@@ -74,13 +78,17 @@ describe("giratoire fictif", () => {
     a.volume = "1000"; a.capture = { rate: "5", source: "hypothèse" };
     b.volume = "0"; b.capture = { rate: "0", source: "" };
     c.volume = "100";
-    expect(captureEstimate(a)).toBe(50);
-    expect(captureEstimate(b)).toBe(0);
+    expect(captureEstimate(a)).toBeNull();
+    expect(outgoingCaptureEstimate(model, b)).toBeNull();
     expect(captureTotal(model)).toBeNull();
-    c.capture = { rate: "12.5", source: "test" };
-    expect(captureTotal(model)).toBe(62.5);
-    c.capture.rate = "101";
-    expect(captureRateValid(c.capture.rate)).toBe(false);
+    a.movements = { [b.id]: "25", [c.id]: "75" }; b.movements = { [a.id]: "50", [c.id]: "50" }; c.movements = { [a.id]: "100", [b.id]: "0" };
+    a.outgoingCapture = { rate: "10", source: "sortie" }; b.outgoingCapture = { rate: "20", source: "sortie" }; c.outgoingCapture = { rate: "5", source: "sortie" };
+    expect(outgoingCaptureEstimate(model, a)).toBe(10);
+    expect(outgoingCaptureEstimate(model, b)).toBe(50);
+    expect(outgoingCaptureEstimate(model, c)).toBe(37.5);
+    expect(captureTotal(model)).toBe(97.5);
+    c.outgoingCapture.rate = "101";
+    expect(captureRateValid(c.outgoingCapture.rate)).toBe(false);
     expect(captureTotal(model)).toBeNull();
     expect(captureRateValid("-1")).toBe(false);
     expect(captureRateValid("0")).toBe(true);
@@ -88,6 +96,23 @@ describe("giratoire fictif", () => {
     expect(restored.branches[0].capture).toEqual({ rate: "5", source: "hypothèse" });
     expect(() => readRoundabout(JSON.stringify({ ...model, branches: [{ ...a, capture: { rate: 5 } }, b, c] }))).toThrow();
     expect(readRoundabout(JSON.stringify(newRoundabout())).branches[0].capture).toBeUndefined();
+  });
+  it("conserve les anciennes hypothèses et profils sans conversion ni préremplissage", () => {
+    const model = newRoundabout(); const [a, b] = model.branches;
+    a.capture = { rate: "7", source: "ancien entrant" }; a.users.travail = "42";
+    a.movementProfiles = { [b.id]: { shares: ["1", ...Array(11).fill("")], source: "ancien mouvement" } };
+    const raw = JSON.stringify(model); const reopened = readRoundabout(raw);
+    expect(JSON.stringify(reopened)).toBe(raw);
+    expect(reopened.branches[0].incomingProfile).toBeUndefined();
+    expect(reopened.branches[0].outgoingCapture).toBeUndefined();
+    expect(captureTotal(reopened)).toBeNull();
+    reopened.branches[0].incomingProfile = { shares: ["25", ...Array(11).fill("")], source: "entrée" };
+    expect(incomingProfileStatus(reopened.branches[0].incomingProfile)).toBe("unknown");
+    const roundTrip = readRoundabout(JSON.stringify(reopened));
+    expect(roundTrip.branches[0].capture).toEqual(a.capture);
+    expect(roundTrip.branches[0].movementProfiles).toEqual(a.movementProfiles);
+    expect(roundTrip.branches[0].users.travail).toBe("42");
+    expect(roundTrip.branches[0].incomingProfile?.shares[0]).toBe("25");
   });
   it("sépare les mouvements des anciennes destinations et conserve les soldes inconnus", () => {
     const model = newRoundabout();
@@ -126,6 +151,7 @@ describe("giratoire fictif", () => {
     expect(() => readRoundabout(JSON.stringify({ ...saved, branches: [{ ...saved.branches[0], movementProfiles: { [b.id]: { shares: ["1"], source: "hypothèse" } } }, ...saved.branches.slice(1)] }))).toThrow();
   });
   it("propose des profils exploratoires par tranche de deux heures totalisant 100 %", () => {
+    expect(defaultProfile("lundi")).toEqual(["1.33333333", "1.33333333", "1.33333333", "14.66666667", "13", "11.33333333", "10", "10", "16.66666667", "10.73333333", "4.8", "4.8"]);
     for (const day of ["lundi", "samedi", "dimanche"] as const) {
       const p = defaultProfile(day);
       expect(p).toHaveLength(12);
@@ -134,6 +160,7 @@ describe("giratoire fictif", () => {
   });
   it("garde les profils de chaque jour, branche et usager indépendants", () => {
     const model = newRoundabout();
+    expect(model.branches[0].profiles.travail.lundi).toEqual(defaultProfile("lundi"));
     model.branches[0].profiles.travail.lundi[0] = "99";
     expect(model.branches[0].profiles.travail.mardi[0]).not.toBe("99");
     expect(model.branches[0].profiles.transit.lundi[0]).not.toBe("99");
@@ -171,6 +198,22 @@ describe("giratoire fictif", () => {
     expect(values.get("roundabout:p")).toBe(raw);
     model.branches[0].id = "parking";
     expect(() => readRoundabout(JSON.stringify(model))).toThrow();
+  });
+  it("reprend et sauvegarde une déclaration ancienne sans remplacer ses données", () => {
+    const old = newRoundabout(); const [a, b] = old.branches;
+    a.volume = "123"; a.capture = { rate: "7", source: "ancien entrant" }; a.users.travail = "42";
+    a.movementProfiles = { [b.id]: { source: "ancien mouvement", shares: ["5", ...Array(11).fill("")] } };
+    const raw = JSON.stringify(old); const values = new Map([["giratoire", raw], ["autre-projet", "inchangé"]]);
+    const storage: Storage = { get length() { return values.size; }, getItem: (key) => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value); }, removeItem: (key) => { values.delete(key); }, clear: () => values.clear(), key: (index) => [...values.keys()][index] ?? null };
+    const model = readRoundabout(storage.getItem("giratoire"));
+    model.branches[0].incomingProfile = { source: "nouveau", shares: ["10", ...Array(11).fill("")] };
+    const restored = readRoundabout(saveRoundabout(storage, "giratoire", raw, model));
+    expect(restored.branches[0].capture).toEqual(a.capture);
+    expect(restored.branches[0].movementProfiles).toEqual(a.movementProfiles);
+    expect(restored.branches[0].users.travail).toBe("42");
+    expect(restored.branches[0].outgoingCapture).toBeUndefined();
+    expect(restored.parkingSizing).toBeUndefined();
+    expect(values.get("autre-projet")).toBe("inchangé");
   });
   it("isole l’exemple de tous les identifiants de projet et remonte les erreurs de stockage", () => {
     expect(ROUNDABOUT_EXAMPLE_KEY).not.toBe(roundaboutKey(""));
