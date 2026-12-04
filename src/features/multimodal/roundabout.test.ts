@@ -1,12 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing, defaultParkingDesign } from "./roundabout";
 
 describe("giratoire fictif", () => {
   it("propose des hypothèses sans inventer la surface d'une zone inconnue", () => {
-    expect(defaultParkingSizing(null)).toEqual({ coefficient: "0.5", areaPerLevel: "", areaPerSpace: "25", levelHeight: "3" });
+    expect(defaultParkingSizing(null)).toEqual({ coefficient: "0.5", areaPerLevel: "", areaPerSpace: "25", levelHeight: "3", design: defaultParkingDesign() });
     expect(defaultParkingSizing(1000).areaPerLevel).toBe("800");
     expect(defaultParkingSizing(NaN).areaPerLevel).toBe("");
     expect(readRoundabout(JSON.stringify(newRoundabout())).parkingSizing).toBeUndefined();
+  });
+  it("réserve la rampe et les accès et distingue les places adaptées sans modifier les anciens calculs", () => {
+    const model = newRoundabout();
+    model.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    const design = defaultParkingDesign();
+    model.parkingSizing = { coefficient: "0.5", areaPerLevel: "250", areaPerSpace: "25", levelHeight: "3", design };
+    expect(calculateCaptureSizing(model)).toEqual({ spaces: 15, ordinary: 14, pmr: 1, levels: 4, height: 12, rampLength: 20, rampArea: 70, error: null });
+    design.pmrPercent = "";
+    expect(calculateCaptureSizing(model).levels).toBeNull();
+    design.pmrPercent = "2";
+    design.rampSlope = "0";
+    expect(calculateCaptureSizing(model).error).not.toBeNull();
+    design.rampSlope = "15";
+    design.accessArea = "180";
+    expect(calculateCaptureSizing(model).error).toContain("rampe et les accès");
+    design.accessArea = "250";
+    expect(calculateCaptureSizing(model).error).toContain("surface d’accès");
+    design.accessArea = "50";
+    design.pmrArea = "20";
+    expect(calculateCaptureSizing(model).error).not.toBeNull();
+    design.pmrArea = "33";
+    model.parkingSizing.coefficient = "0.1";
+    expect(calculateCaptureSizing(model).levels).toBe(1);
+    model.parkingSizing.coefficient = "0";
+    expect(calculateCaptureSizing(model).height).toBe(0);
+    expect(readRoundabout(JSON.stringify(model)).parkingSizing?.design).toEqual(model.parkingSizing.design);
+    const old = { ...model.parkingSizing, design: undefined };
+    model.parkingSizing = old;
+    expect(readRoundabout(JSON.stringify(model)).parkingSizing?.design).toBeUndefined();
   });
   it("répartit les personnes estimées sans inventer les parts inconnues", () => {
     const model = newRoundabout();

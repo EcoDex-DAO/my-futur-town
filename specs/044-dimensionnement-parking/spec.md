@@ -12,7 +12,7 @@ Après l'estimation des voitures captées par jour, le propriétaire souhaite es
 
 Le nombre de places cible est estimé à partir des voitures captées par jour et d'un coefficient modifiable. Une voiture captée par jour n'est pas nécessairement une place occupée simultanément. Le coefficient est une hypothèse, pas une mesure locale ni un calcul d'occupation.
 
-Le coefficient représente des places cibles par voiture captée quotidiennement, sous forme d'un nombre non négatif. La cible est arrondie à l'entier supérieur. À partir de la surface utilisable par niveau et de la surface nécessaire par place, le nombre minimal de niveaux entiers est arrondi au supérieur ; la hauteur indicative est ce nombre multiplié par la hauteur par niveau. Les valeurs sont inconnues tant que les données nécessaires manquent. Le cas d'une cible nulle donne zéro niveau et zéro hauteur ; les valeurs impossibles ou hors limites sont signalées.
+Le coefficient représente des places cibles par voiture captée quotidiennement, sous forme d'un nombre non négatif. La cible est arrondie à l'entier supérieur. Dans le calcul initial, les niveaux sont déduits de la surface utilisable et de la surface par place ; la hauteur indicative est ce nombre multiplié par la hauteur par niveau. Le calcul enrichi par les rampes et places adaptées est décrit ci-dessous. Les valeurs sont inconnues tant que les données nécessaires manquent. Le cas d'une cible nulle donne zéro niveau et zéro hauteur ; les valeurs impossibles ou hors limites sont signalées.
 
 ## Scénarios et vérification
 
@@ -32,6 +32,18 @@ Les calculs devront être vérifiés sur les bornes, les arrondis, les valeurs i
 ## Prochaines étapes
 
 Le dimensionnement et la répartition sont proposés pour essai. Les hypothèses ne constituent ni un calcul d'occupation ni une validation de faisabilité. Le parking est représenté par un volume 3D simplifié couvrant la zone du projet sélectionné et utilisant la hauteur calculée ; il ne décrit ni la surface effectivement construite, ni les rampes ou l'architecture. L'exemple sans zone ne génère pas de volume.
+
+## Évolution demandée — rampes et places adaptées
+
+Le propriétaire souhaite que le dimensionnement distingue les places ordinaires et les places adaptées, et réserve de l'espace aux accès et aux rampes. Il choisit une rampe droite modifiable pour la première estimation ; aucun emplacement ou tracé réel n'est supposé.
+
+- Proposer une part adaptée de 2 % modifiable et arrondir le nombre de places adaptées au supérieur. L'[article 3 de l'arrêté du 8 décembre 2014](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000034797410) est une référence pour les parcs concernés ; au-delà de 500 places, le nombre est fixé par arrêté municipal et ne peut être inférieur à 10. Vérifier son applicabilité au projet et ne pas annoncer une conformité.
+- Conserver séparées les hypothèses de surface par place ordinaire et adaptée, par exemple les repères transférés de 25 et 33 m² dégagements compris déjà utilisés dans le projet. Ne pas déduire une seconde fois les voies de circulation comprises dans ces ratios.
+- Réserver explicitement l'espace d'accès et de rampe qui n'est pas compris dans les surfaces par place. Les dimensions, accès et positionnement restent à vérifier ; signaler toute surface restante insuffisante et les données manquantes.
+- À partir de la hauteur par niveau et d'une pente hypothétique de 15 %, estimer la longueur horizontale de la rampe droite ; multiplier par une largeur hypothétique de 3,5 m. Si le parking comporte plusieurs niveaux, réserver cette emprise ainsi que 50 m² d'accès hypothétiques à chaque niveau ; pour un seul niveau, réserver les accès mais aucune rampe entre niveaux. Tous ces paramètres sont modifiables et ne constituent pas une norme. Les paliers, raccordements et sens de circulation restent à étudier.
+- Répartir les places adaptées aussi régulièrement que possible entre niveaux et arrondir les places ordinaires disponibles à l'entier inférieur sur chaque niveau. Le nombre de niveaux obtenu est une estimation pour cette répartition ; la géométrie réelle et d'autres répartitions ne sont pas vérifiées.
+- Les projets déjà enregistrés conservent leur calcul précédent jusqu'à l'action explicite « Ajouter les rampes et places adaptées au calcul ». Les nouveaux dimensionnements proposent ces hypothèses, sans sauvegarde automatique.
+- Conserver les hypothèses et projets existants et ne pas présenter le volume schématique comme un plan de rampe ou une preuve de faisabilité.
 
 ## Vérification
 

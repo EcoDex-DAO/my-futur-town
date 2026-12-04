@@ -19,6 +19,14 @@ for (const width of [1440, 390]) {
     const dialog = page.getByRole("dialog", { name: "Circulation autour du projet" });
     for (let step = 0; step < 4; step++) await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await expect(dialog.getByText("Hauteur indicative :")).toContainText("12 m");
+    await expect(dialog.getByText(/conserve son ancien calcul/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Ajouter les rampes et places adaptées au calcul" }).click();
+    await expect(dialog.getByLabel("Part de places adaptées PMR (%)")).toHaveValue("2");
+    await expect(dialog.getByLabel("Largeur de la rampe droite (m)")).toHaveValue("3.5");
+    await expect(dialog.getByRole("alert")).toContainText("rampe et les accès");
+    await dialog.getByLabel("Surface utilisable par niveau (m²)").fill("250");
+    await expect(dialog.getByText("Niveaux estimés :")).toContainText("4");
+    await expect(dialog.getByText("Hauteur indicative :")).toContainText("12 m");
     await dialog.getByRole("button", { name: "Enregistrer et voir le parking" }).click();
     await expect(dialog).toBeHidden();
     await page.getByRole("button", { name: "Voir le parking sur la carte" }).click();
@@ -28,5 +36,6 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "Masquer le parking" }).click();
     await expect(page.getByRole("button", { name: "Voir le parking sur la carte" })).toBeHidden();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-v1:p")!).parkingSizing.coefficient)).toBe("0.5");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-v1:p")!).parkingSizing.design.pmrPercent)).toBe("2");
   });
 }

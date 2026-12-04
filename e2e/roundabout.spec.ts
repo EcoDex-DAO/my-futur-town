@@ -66,12 +66,15 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByLabel("Hauteur par niveau (m)")).toHaveValue("3");
     await page.screenshot({ path: `specs/044-dimensionnement-parking/captures/valeurs-proposees-${width}.png` });
     await dialog.getByLabel("Coefficient (places par voiture captée par jour)").fill("0.5");
-    await dialog.getByLabel("Surface utilisable par niveau (m²)").fill("100");
+    await dialog.getByLabel("Surface utilisable par niveau (m²)").fill("250");
     await dialog.getByLabel("Surface par place, circulation comprise (m²)").fill("25");
     await dialog.getByLabel("Hauteur par niveau (m)").fill("3");
     await expect(dialog.getByText("13 places", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Niveaux nécessaires :")).toContainText("4");
-    await expect(dialog.getByText("Hauteur indicative :")).toContainText("12 m");
+    await expect(dialog.getByText("Niveaux estimés :")).toContainText("3");
+    await expect(dialog.getByText("Hauteur indicative :")).toContainText("9 m");
+    await expect(dialog.getByText(/Places cibles ordinaires/)).toContainText("12");
+    await expect(dialog.getByText(/Places cibles ordinaires/)).toContainText("1");
+    await expect(dialog.getByText(/Rampe droite, si plusieurs niveaux/)).toContainText("70 m²");
     await page.screenshot({ path: `specs/044-dimensionnement-parking/captures/hauteur-${width}.png` });
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await dialog.getByLabel("Personnes par voiture captée").fill("1.6");
@@ -97,7 +100,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "Ouvrir l’exemple" }).click();
     await expect(dialog.getByRole("group", { name: "Branche 1" }).getByLabel("Véhicules entrants par jour")).toHaveValue("75");
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-example-v1")!).branches[0].capture)).toEqual({ rate: "5", source: "Hypothèse de test" });
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-example-v1")!).parkingSizing)).toEqual({ coefficient: "0.5", areaPerLevel: "100", areaPerSpace: "25", levelHeight: "3" });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-example-v1")!).parkingSizing)).toEqual({ coefficient: "0.5", areaPerLevel: "250", areaPerSpace: "25", levelHeight: "3", design: { pmrPercent: "2", pmrArea: "33", rampWidth: "3.5", rampSlope: "15", accessArea: "50" } });
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-example-v1")!).captureModes)).toEqual({ peoplePerCar: "1.6", bus: "50", bike: "20", walking: "10" });
     await dialog.getByRole("group", { name: "Branche 1" }).getByLabel("Véhicules entrants par jour").fill("80");
     const exampleOther = await page.context().newPage();
