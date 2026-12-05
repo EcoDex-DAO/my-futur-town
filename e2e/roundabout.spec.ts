@@ -21,6 +21,10 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByRole("table", { name: "Profil entrant de Sévrier" })).toBeVisible();
     const profileValues = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "34"];
     for (let i = 0; i < 12; i++) await dialog.getByLabel(`Profil entrant ${String(i * 2).padStart(2, "0")}–${String(i * 2 + 2).padStart(2, "0")} h (%)`).fill(profileValues[i]);
+    await expect(dialog.getByText("Total : 100 % — cohérent.")).toBeVisible();
+    await dialog.getByLabel("Profil entrant 00–02 h (%)").fill("14");
+    await expect(dialog.getByText(/Total : 113 % — invalide/)).toBeVisible();
+    await dialog.getByLabel("Profil entrant 00–02 h (%)").fill("1");
     await dialog.getByLabel("Provenance du profil entrant").fill("Hypothèse de test");
     await dialog.getByLabel("Branche entrante").selectOption("annecy");
     await dialog.getByRole("button", { name: "Utiliser le profil historique de semaine" }).click();
@@ -30,6 +34,7 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByLabel("Profil entrant 00–02 h (%)")).toHaveValue("1");
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await dialog.getByLabel("Sévrier vers Centre Annecy (%)").fill("101");
+    await expect(dialog.getByRole("row").filter({ has: dialog.getByRole("rowheader", { name: "Sévrier", exact: true }) }).getByText("101 %", { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await expect(dialog.getByRole("alert")).toContainText("100 %");
     await dialog.getByLabel("Sévrier vers Centre Annecy (%)").fill("30");

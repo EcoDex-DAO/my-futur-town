@@ -10,6 +10,8 @@ type Props = { model: Roundabout; updateBranch: (id: string, patch: Partial<Bran
 /** Profil du volume entrant total ; les anciens profils par mouvement restent distincts. */
 export function IncomingProfileEditor({ branch, updateBranch }: Pick<Props, "updateBranch"> & { branch: Branch }) {
   const profile = branch.incomingProfile ?? { shares: Array<string>(12).fill(""), source: "" };
+  const enteredShares = profile.shares.filter((value) => value.trim() !== "");
+  const total = enteredShares.reduce((sum, value) => sum + Number(value), 0);
   const volume = branch.volume.trim() && Number.isFinite(Number(branch.volume)) && Number(branch.volume) >= 0 ? Number(branch.volume) : null;
   const update = (next: typeof profile) => updateBranch(branch.id, { incomingProfile: next });
   return <><h3>2. Profil du flux entrant</h3><p>Répartissez le flux entrant journalier de {branch.name} entre les tranches de deux heures. Les cases vides restent inconnues ; les profils précédents par mouvement sont conservés séparément.</p>
@@ -17,16 +19,16 @@ export function IncomingProfileEditor({ branch, updateBranch }: Pick<Props, "upd
     <div className="traffic-table-wrap"><table aria-label={"Profil entrant de " + branch.name}><thead><tr><th>Tranche</th><th>Part du flux entrant</th><th>Véhicules estimés</th></tr></thead><tbody>
       {profile.shares.map((value, index) => { const interval = `${String(index * 2).padStart(2, "0")}–${String(index * 2 + 2).padStart(2, "0")} h`; const number = value.trim() ? Number(value) : NaN; return <tr key={interval}><th scope="row">{interval}</th><td><input aria-label={"Profil entrant " + interval + " (%)"} type="number" min="0" max="100" step="any" placeholder="Inconnu" value={value} onChange={(event) => { const shares = [...profile.shares]; shares[index] = event.target.value; update({ ...profile, shares }); }} /></td><td>{volume === null || !Number.isFinite(number) || number < 0 || number > 100 ? "Inconnu" : fmt(volume * number / 100)}</td></tr>; })}
     </tbody></table></div>
-    <p>Total : {incomingProfileStatus(profile) === "valid" ? "100 % — cohérent" : incomingProfileStatus(profile) === "invalid" ? "invalide : vérifiez les valeurs et le total" : "inconnu ou incomplet"}.</p>
+    <p>Total : {enteredShares.length && Number.isFinite(total) ? fmt(total) + " %" : "inconnu"} — {incomingProfileStatus(profile) === "valid" ? "cohérent" : incomingProfileStatus(profile) === "invalid" ? "invalide : vérifiez les valeurs et le total" : "incomplet"}.</p>
     <label className="project-field">Provenance du profil entrant<input value={profile.source} placeholder="Hypothèse à préciser" onChange={(event) => update({ ...profile, source: event.target.value })} /></label>
   </>;
 }
 
 export function MovementEditor({ model, updateBranch }: Props) {
   return <><h3>3. Répartition entre branches</h3><p>Pour chaque entrée, indiquez les parts connues vers les autres branches. Le solde reste inconnu. Une branche de sortie n’est pas une destination finale. Sur petit écran, faites défiler le tableau horizontalement.</p>
-    <div className="traffic-table-wrap"><table aria-label="Répartition entre branches"><thead><tr><th>Entrée</th>{model.branches.map((b) => <th key={b.id}>{b.name}</th>)}<th>Solde inconnu</th></tr></thead><tbody>{model.branches.map((b) => {
+    <div className="traffic-table-wrap"><table aria-label="Répartition entre branches"><thead><tr><th>Entrée</th>{model.branches.map((b) => <th key={b.id}>{b.name}</th>)}<th>Total saisi</th><th>Solde inconnu</th></tr></thead><tbody>{model.branches.map((b) => {
       const sum = targets(model, b).reduce((n, target) => n + (Number(b.movements?.[target.id]) || 0), 0);
-      return <tr key={b.id}><th scope="row">{b.name}</th>{model.branches.map((target) => <td key={target.id}>{target.id === b.id ? "—" : <input aria-label={b.name + " vers " + target.name + " (%)"} type="number" min="0" max="100" step="any" placeholder="Inconnu" value={b.movements?.[target.id] ?? ""} onChange={(e) => updateBranch(b.id, { movements: { ...b.movements, [target.id]: e.target.value } })} />}</td>)}<td>{movementStatus(b, model.branches) === "invalid" ? "Invalide" : fmt(Math.max(0, 100 - sum)) + " %"}</td></tr>;
+      return <tr key={b.id}><th scope="row">{b.name}</th>{model.branches.map((target) => <td key={target.id}>{target.id === b.id ? "—" : <input aria-label={b.name + " vers " + target.name + " (%)"} type="number" min="0" max="100" step="any" placeholder="Inconnu" value={b.movements?.[target.id] ?? ""} onChange={(e) => updateBranch(b.id, { movements: { ...b.movements, [target.id]: e.target.value } })} />}</td>)}<td>{fmt(sum)} %</td><td>{movementStatus(b, model.branches) === "invalid" ? "Invalide" : fmt(Math.max(0, 100 - sum)) + " %"}</td></tr>;
     })}</tbody></table></div>
     <p>Les anciennes destinations finales et catégories d’usagers restent conservées. Les sorties du parking seront étudiées ultérieurement.</p><h4>Flux sortants calculés</h4><p>Un solde ou une contribution inconnue rend le flux complet inconnu.</p><ul>{model.branches.map((b) => { const value = movementOutgoing(model, b.id); return <li key={b.id}>{b.name} : {value === null ? "inconnu" : fmt(value) + " véhicules/jour"}</li>; })}</ul></>;
 }
