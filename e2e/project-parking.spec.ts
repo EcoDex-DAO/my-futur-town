@@ -8,7 +8,7 @@ for (const width of [1440, 390]) {
     await page.route("**/data/sibra.json", (route) => route.fulfill({ json: { metadata: { sourceUrl: "fixture", attribution: "fixture", license: "fixture", validFrom: "2026-01-01", validTo: "2026-12-31", generatedAt: "2026-01-01" }, lines: [] } }));
     const project = { version: 1, projects: [{ id: "p", name: "Projet de test", parking: null, flows: [], zone: { kind: "polygon", points: [[6.13, 45.89], [6.131, 45.89], [6.131, 45.891], [6.13, 45.891]] } }] };
     const roundabout = newRoundabout();
-    roundabout.branches.forEach((b) => { b.volume = "100"; b.capture = { rate: "10", source: "hypothèse" }; });
+    roundabout.branches.forEach((b) => { b.volume = "100"; b.movements = Object.fromEntries(roundabout.branches.filter((other) => other.id !== b.id).map((other) => [other.id, "50"])); b.outgoingCapture = { rate: "10", source: "hypothèse" }; });
     roundabout.parkingSizing = { coefficient: "0.5", areaPerLevel: "100", areaPerSpace: "25", levelHeight: "3" };
     await page.addInitScript(({ project, roundabout }) => { localStorage.setItem("mft-tresums-projects-v1", JSON.stringify(project)); localStorage.setItem("mft-roundabout-v1:p", JSON.stringify(roundabout)); }, { project, roundabout });
     await page.goto("/", { waitUntil: "domcontentloaded" });
