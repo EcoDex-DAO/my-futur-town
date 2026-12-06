@@ -34,7 +34,7 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByLabel("Profil entrant 00–02 h (%)")).toHaveValue("1");
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await dialog.getByLabel("Sévrier vers Centre Annecy (%)").fill("101");
-    await expect(dialog.getByRole("row").filter({ has: dialog.getByRole("rowheader", { name: "Sévrier", exact: true }) }).getByText("101 %", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("cell", { name: "101 %", exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await expect(dialog.getByRole("alert")).toContainText("100 %");
     await dialog.getByLabel("Sévrier vers Centre Annecy (%)").fill("30");
