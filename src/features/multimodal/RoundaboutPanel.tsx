@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ROUNDABOUT_EXAMPLE_KEY, newBranch, newRoundabout, movementStatus, movementOutgoing, incomingProfileStatus, readRoundabout, roundaboutKey, saveRoundabout, outgoingCaptureEstimate, captureRateValid, captureTotal, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing, defaultParkingDesign, type Branch, type ParkingSizing, type Roundabout } from "./roundabout";
-import { IncomingProfileEditor, MovementEditor, ProfileEditor } from "./RoundaboutMovements";
+import { IncomingProfileEditor, MovementEditor } from "./RoundaboutMovements";
 
 const numeric = (value: string) => value.trim() === "" || Number.isFinite(Number(value)) && Number(value) >= 0;
 
@@ -14,6 +14,8 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowPar
   const [dirty, setDirty] = useState(false);
   const [hasSaved, setHasSaved] = useState(false);
   const [error, setError] = useState("");
+  const [profileClipboard, setProfileClipboard] = useState<{ profile: NonNullable<Branch["incomingProfile"]>; branchName: string } | null>(null);
+  const [profileMessage, setProfileMessage] = useState("");
   const snapshot = useRef<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const key = example ? ROUNDABOUT_EXAMPLE_KEY : roundaboutKey(projectId);
@@ -26,7 +28,7 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowPar
   useEffect(() => { if (!dirty) return; const listener = (event: BeforeUnloadEvent) => event.preventDefault(); window.addEventListener("beforeunload", listener); return () => window.removeEventListener("beforeunload", listener); }, [dirty]);
   useEffect(() => { if (opened && dialog.current && !dialog.current.open) dialog.current.showModal(); }, [opened]);
   const open = () => {
-    try { const raw = localStorage.getItem(key); const value = readRoundabout(raw); snapshot.current = raw; setHasSaved(raw !== null); setModel(value); setBranchId(value.branches[0].id); setStep(1); setError(""); setDirty(false); setOpened(true); }
+    try { const raw = localStorage.getItem(key); const value = readRoundabout(raw); snapshot.current = raw; setHasSaved(raw !== null); setModel(value); setBranchId(value.branches[0].id); setStep(1); setError(""); setProfileClipboard(null); setProfileMessage(""); setDirty(false); setOpened(true); }
     catch { setError("Lecture impossible : les données existantes sont conservées."); }
   };
   const close = () => {
@@ -61,7 +63,7 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowPar
           <button type="button" onClick={() => change({ ...model, branches: [...model.branches, newBranch(crypto.randomUUID(), "")] })}>Ajouter une branche</button></>}
         {step === 2 && branch && <label className="project-field">Branche entrante<select value={branch.id} onChange={(e) => setBranchId(e.target.value)}>{model.branches.map((b) => <option value={b.id} key={b.id}>{b.name}</option>)}</select></label>}
         {step === 3 && <MovementEditor model={model} updateBranch={updateBranch} />}
-        {step === 2 && branch && <><IncomingProfileEditor branch={branch} updateBranch={updateBranch} />{branch.movementProfiles && <details><summary>Profils précédents par mouvement (conservés)</summary><p>Ces profils décrivent des mouvements, pas le profil total entrant. Ils ne sont pas convertis automatiquement.</p><ProfileEditor model={model} branch={branch} updateBranch={updateBranch} /></details>}</>}
+        {step === 2 && branch && <><IncomingProfileEditor branch={branch} updateBranch={updateBranch} /><div><button type="button" disabled={!branch.incomingProfile || incomingProfileStatus(branch.incomingProfile) === "invalid"} onClick={() => { if (!branch.incomingProfile || incomingProfileStatus(branch.incomingProfile) === "invalid") return; setProfileClipboard({ profile: { ...branch.incomingProfile, shares: [...branch.incomingProfile.shares] }, branchName: branch.name }); setProfileMessage(`Profil de ${branch.name} copié.`); }}>Copier</button>{" "}<button type="button" disabled={!profileClipboard} onClick={() => { if (!profileClipboard) return; if (branch.incomingProfile && !window.confirm(`Remplacer le profil entrant de ${branch.name} ?`)) return; updateBranch(branch.id, { incomingProfile: { ...profileClipboard.profile, shares: [...profileClipboard.profile.shares] } }); setProfileMessage(`Profil de ${profileClipboard.branchName} collé dans ${branch.name}. Enregistrez le brouillon pour le conserver.`); }}>Coller</button></div><p role="status">{profileMessage}</p></>}
         {step === 4 && <><h3>4. Captation journalière</h3><p>Pour chaque branche de sortie, le flux est calculé à partir des entrées et de leur répartition à l’étape 3. Les véhicules sortants sont supposés être des voitures : cette estimation ne représente ni un comptage ni une occupation.</p><p>Indiquez un taux de captation pour chaque sortie. Un taux vide vaut 0 % dans le calcul et ne modifie pas les données enregistrées.</p>
           {model.branches.map((b) => { const volume = movementOutgoing(model, b.id); const estimate = outgoingCaptureEstimate(model, b); const rate = b.outgoingCapture?.rate ?? ""; return <fieldset key={b.id} className="roundabout-branch"><legend>{b.name}</legend><p>Flux sortant : {volume === null ? "inconnu (entrées ou répartitions incomplètes)" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(volume)} véhicules/jour`}</p>{b.capture && <p>Ancienne hypothèse sur le flux entrant, conservée sans conversion : {b.capture.rate || "inconnue"} % ; provenance : {b.capture.source || "inconnue"}.</p>}<label>Taux de captation de la sortie (%)<input type="number" min="0" max="100" step="any" placeholder="0" value={rate} aria-invalid={!captureRateValid(rate)} onChange={(e) => updateBranch(b.id, { outgoingCapture: { rate: e.target.value, source: b.outgoingCapture?.source ?? "" } })} /></label>{!captureRateValid(rate) && <p role="alert">Le taux doit être compris entre 0 et 100 %.</p>}<label>Provenance du taux de sortie ou hypothèse<input placeholder="Hypothèse à préciser" value={b.outgoingCapture?.source ?? ""} onChange={(e) => updateBranch(b.id, { outgoingCapture: { rate, source: e.target.value } })} /></label><p>Captation estimée : {estimate === null ? "inconnue" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(estimate)} voitures/jour`}</p></fieldset>; })}
           <p><strong>Total estimé : {captureTotal(model) === null ? "inconnu (données incomplètes)" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(captureTotal(model)!)} voitures/jour`}</strong></p></>}
