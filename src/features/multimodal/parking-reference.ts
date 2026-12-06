@@ -86,7 +86,7 @@ export function saveParkingReference(storage: Storage, key: string, snapshot: st
 
 /** La part PMR est arrondie au supérieur ; les deux catégories consomment chacune leur surface. */
 export function estimatedBreakdown(area: number | null, usablePercent: string, ordinaryArea: string, pmrArea: string, pmrPercent: string): { total: number; ordinary: number; pmr: number } | null {
-  const values = [usablePercent, ordinaryArea, pmrArea, pmrPercent];
+  const values = [usablePercent.trim() || "0", ordinaryArea, pmrArea, pmrPercent.trim() || "0"];
   if (area === null || !Number.isFinite(area) || area < 0 || values.some((v) => !v.trim() || !Number.isFinite(Number(v)))) return null;
   const [usable, ordinary, pmr, share] = values.map(Number);
   if (usable < 0 || usable > 100 || ordinary <= 0 || pmr < ordinary || share < 0 || share > 100) return null;

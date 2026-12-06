@@ -8,7 +8,9 @@ export type Branch = {
   profiles: Record<UserKind, Record<TrafficDay, string[]>>;
   movements?: Record<string, string>;
   movementProfiles?: Record<string, { shares: string[]; source: string }>;
+  incomingProfile?: { shares: string[]; source: string };
   capture?: { rate: string; source: string };
+  outgoingCapture?: { rate: string; source: string };
 };
 export type ParkingDesign = { pmrPercent: string; pmrArea: string; rampWidth: string; rampSlope: string; accessArea: string };
 export type ParkingSizing = { coefficient: string; areaPerLevel: string; areaPerSpace: string; levelHeight: string; design?: ParkingDesign };
@@ -50,6 +52,13 @@ export function sumPercent(values: string[]): "unknown" | "invalid" | "valid" {
   if (n.some((v) => !Number.isFinite(v) || v < 0 || v > 100) || Math.abs(n.reduce((a, b) => a + b, 0) - 100) > 1e-6) return "invalid";
   return "valid";
 }
+export function incomingProfileStatus(profile: Branch["incomingProfile"]): "unknown" | "invalid" | "valid" {
+  if (!profile) return "unknown";
+  const supplied = profile.shares.filter((value) => value.trim() !== "").map(Number);
+  if (supplied.some((value) => !Number.isFinite(value) || value < 0 || value > 100) || supplied.reduce((sum, value) => sum + value, 0) > 100 + 1e-6) return "invalid";
+  const total = supplied.reduce((sum, value) => sum + value, 0);
+  return Math.abs(total - 100) <= 1e-6 ? "valid" : "unknown";
+}
 export function outgoing(model: Roundabout, branchId: string): number | null {
   let total = 0;
   for (const branch of model.branches) {
@@ -68,6 +77,7 @@ export function readRoundabout(raw: string | null): Roundabout {
   const valid = value?.version === 1 && Array.isArray(value.branches) && typeof value.initialOccupancy === "string" && value.branches.length > 0 && value.branches.every((b) => b && typeof b.id === "string" && !!b.id && typeof b.name === "string" && [b.volume, b.source, b.period].every((v) => typeof v === "string") && b.users && USERS.every((u) => typeof b.users[u] === "string" && TRAFFIC_DAYS.every((d) => Array.isArray(b.profiles?.[u]?.[d]) && b.profiles[u][d].length === 12 && b.profiles[u][d].every((x) => typeof x === "string"))) && b.destinations && typeof b.destinations === "object" && Object.values(b.destinations).every((v) => typeof v === "string"));
   if (value?.branches?.some((b) => (b.movements && (typeof b.movements !== "object" || Object.values(b.movements).some((v) => typeof v !== "string"))) || (b.movementProfiles && (typeof b.movementProfiles !== "object" || Object.values(b.movementProfiles).some((p) => !p || typeof p.source !== "string" || !Array.isArray(p.shares) || p.shares.length !== 12 || p.shares.some((v) => typeof v !== "string")))))) throw Error("Données du giratoire incompatibles");
   if (value?.branches?.some((b) => b.capture !== undefined && (!b.capture || typeof b.capture.rate !== "string" || typeof b.capture.source !== "string"))) throw Error("Données du giratoire incompatibles");
+  if (value?.branches?.some((b) => (b.outgoingCapture !== undefined && (!b.outgoingCapture || typeof b.outgoingCapture.rate !== "string" || typeof b.outgoingCapture.source !== "string")) || (b.incomingProfile !== undefined && (!b.incomingProfile || typeof b.incomingProfile.source !== "string" || !Array.isArray(b.incomingProfile.shares) || b.incomingProfile.shares.length !== 12 || b.incomingProfile.shares.some((v) => typeof v !== "string"))))) throw Error("Données du giratoire incompatibles");
   if (value?.parkingSizing !== undefined && (!value.parkingSizing || [value.parkingSizing.coefficient, value.parkingSizing.areaPerLevel, value.parkingSizing.areaPerSpace, value.parkingSizing.levelHeight].some((v) => typeof v !== "string"))) throw Error("Données du giratoire incompatibles");
   if (value?.parkingSizing?.design !== undefined && (!value.parkingSizing.design || [value.parkingSizing.design.pmrPercent, value.parkingSizing.design.pmrArea, value.parkingSizing.design.rampWidth, value.parkingSizing.design.rampSlope, value.parkingSizing.design.accessArea].some((v) => typeof v !== "string"))) throw Error("Données du giratoire incompatibles");
   if (value?.captureModes !== undefined && (!value.captureModes || [value.captureModes.peoplePerCar, value.captureModes.bus, value.captureModes.bike, value.captureModes.walking].some((v) => typeof v !== "string"))) throw Error("Données du giratoire incompatibles");
@@ -78,14 +88,21 @@ export function readRoundabout(raw: string | null): Roundabout {
 export function captureRateValid(rate: string): boolean {
   return rate.trim() === "" || Number.isFinite(Number(rate)) && Number(rate) >= 0 && Number(rate) <= 100;
 }
-export function captureEstimate(branch: Branch): number | null {
-  const rate = branch.capture?.rate ?? "";
-  if (!branch.volume.trim() || !rate.trim() || !captureRateValid(rate)) return null;
-  const volume = Number(branch.volume);
-  return Number.isFinite(volume) && volume >= 0 ? volume * Number(rate) / 100 : null;
+/** Ancienne API sans contexte du carrefour : elle ne peut pas calculer les sorties. */
+export function captureEstimate(_branch: Branch): number | null {
+  return null;
+}
+export function outgoingCaptureEstimate(model: Roundabout, branch: Branch): number | null {
+  const rate = branch.outgoingCapture?.rate ?? "";
+  const volume = movementOutgoing(model, branch.id);
+  if (!captureRateValid(rate)) return null;
+  if (!rate.trim() || Number(rate) === 0) return 0;
+  if (volume === null) return null;
+  const result = volume * Number(rate) / 100;
+  return Number.isFinite(result) ? result : null;
 }
 export function captureTotal(model: Roundabout): number | null {
-  const estimates = model.branches.map(captureEstimate);
+  const estimates = model.branches.map((branch) => outgoingCaptureEstimate(model, branch));
   return estimates.some((value) => value === null) ? null : estimates.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 }
 
@@ -106,7 +123,7 @@ export function calculateCaptureSizing(model: Roundabout): { spaces: number | nu
   if (spaces !== null && !Number.isSafeInteger(spaces)) return { spaces: null, levels: null, height: null, error: "La capacité calculée dépasse les limites du modèle." };
   if (assumptions?.design) {
     const design = assumptions.design;
-    const pmrPercent = parse(design.pmrPercent, 0, 100), pmrArea = parse(design.pmrArea, Number.MIN_VALUE, 1000);
+    const pmrPercent = parse(design.pmrPercent || "0", 0, 100), pmrArea = parse(design.pmrArea, Number.MIN_VALUE, 1000);
     const rampWidth = parse(design.rampWidth, Number.MIN_VALUE, 30), rampSlope = parse(design.rampSlope, Number.MIN_VALUE, 100);
     const accessArea = parse(design.accessArea, 0, 1_000_000);
     const empty = { spaces, levels: null, height: null, ordinary: null, pmr: null, rampLength: null, rampArea: null };
@@ -147,7 +164,7 @@ export function calculateCaptureModes(model: Roundabout): { people: number | nul
     return Number.isFinite(n) && n >= 0 && n <= max ? n : "invalid";
   };
   const peoplePerCar = parse(modes?.peoplePerCar, 20);
-  const shares = [parse(modes?.bus, 100), parse(modes?.bike, 100), parse(modes?.walking, 100)];
+  const shares = [parse(modes?.bus || "0", 100), parse(modes?.bike || "0", 100), parse(modes?.walking || "0", 100)];
   if (peoplePerCar === "invalid" || shares.includes("invalid") || shares.reduce<number>((sum, value) => sum + (typeof value === "number" ? value : 0), 0) > 100 + 1e-9) return { people: null, bus: null, bike: null, walking: null, remaining: null, error: "Vérifiez les hypothèses : personnes par voiture entre 0 et 20, parts entre 0 et 100 %, pour un total ne dépassant pas 100 %." };
   const total = captureTotal(model);
   const people = total === null || peoplePerCar === null ? null : total * peoplePerCar;
@@ -179,8 +196,9 @@ export function movementOutgoing(model: Roundabout, branchId: string): number | 
     if (Number(branch.volume) === 0) continue;
     const values = model.branches.filter((b) => b.id !== branch.id).map((b) => branch.movements?.[b.id] ?? "");
     const allocated = values.reduce((sum, v) => sum + (v.trim() ? Number(v) : 0), 0);
-    if (values.some((v) => !v.trim()) || allocated < 100 - 1e-6) return null;
-    total += Number(branch.volume) * Number(branch.movements?.[branchId]) / 100;
+    if (allocated < 100 - 1e-6) return null;
+    // Once 100% is allocated, any empty movement contributes zero without changing saved data.
+    total += Number(branch.volume) * Number(branch.movements?.[branchId] ?? "") / 100;
   }
   return total;
 }

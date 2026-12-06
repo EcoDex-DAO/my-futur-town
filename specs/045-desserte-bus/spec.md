@@ -37,7 +37,7 @@ La première liaison vise la gare d'Annecy : l'idée est d'y amener les usagers 
 - Le projet propose déjà un créateur de lignes et une estimation de renforts ; les hypothèses de ces outils ne doivent pas être recopiées ou écrasées automatiquement.
 - L'ancien estimateur de demande repose sur l'occupation du parking, hors périmètre actuel ; le nouveau calcul doit partir des flux de captation déjà définis.
 - La documentation [horaires GTFS](../../docs/offre-tresums-gtfs.md) décrit un extrait daté. Ses passages sont des horaires planifiés, pas une mesure de charge, et sa couverture doit être vérifiée pour le jour étudié.
-- Pour répartir les voyageurs par tranche, une hypothèse uniforme applique le taux de captation de chaque branche à chacun de ses mouvements et à toutes ses tranches ; les usagers retenus sont supposés prendre le bus pendant la même tranche. Les profils de circulation ne prouvent pas ces comportements, ni l'heure réelle de montée.
+- Pour répartir les voyageurs par tranche, le profil entrant de chaque branche est combiné aux parts journalières vers les sorties et aux taux de captation propres à ces sorties. Les parts et les taux sont supposés constants dans la journée ; les usagers retenus sont supposés prendre le bus pendant la même tranche. Les profils de circulation ne prouvent pas ces comportements, ni l'heure réelle de montée.
 - Dans l'extrait SIBRA local généré le 6 novembre 2026 et valable du 4 novembre au 20 décembre 2026, les variantes 26 vers Vignières et 27 vers Seynod Piscine passent par l'arrêt `0:2TRE` puis Hôtel de Ville, Bonlieu et la gare. Ce sont des pistes à examiner, sans choisir une ligne pour le propriétaire ni garantir l'accès depuis le parking. Voir [données SIBRA](../../docs/sibra-data.md).
 
 ## Avancement

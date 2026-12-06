@@ -1,28 +1,22 @@
-import { calculateCaptureModes, captureEstimate, sumPercent, type Roundabout } from "./roundabout";
+import { calculateCaptureModes, incomingProfileStatus, movementStatus, type Roundabout } from "./roundabout";
 
-/** Moyenne horaire par tranche de deux heures, sous hypothèse de captation uniforme par flux et heure. */
+/** Moyenne horaire : répartitions et taux journaliers supposés constants dans chaque tranche. */
 export function capturedBusDemandByPeriod(model: Roundabout): number[] | null {
   const modes = calculateCaptureModes(model);
   if (modes.error || modes.bus === null || !model.captureModes) return null;
-  const peoplePerCar = Number(model.captureModes.peoplePerCar);
-  const busFraction = Number(model.captureModes.bus) / 100;
+  const factor = Number(model.captureModes.peoplePerCar) * Number(model.captureModes.bus || 0) / 100;
   const periods = Array<number>(12).fill(0);
   for (const branch of model.branches) {
-    const captured = captureEstimate(branch);
-    if (captured === null) return null;
-    if (captured === 0) continue;
+    if (!branch.volume.trim() || !Number.isFinite(Number(branch.volume)) || Number(branch.volume) < 0 || movementStatus(branch, model.branches) === "invalid") return null;
+    if (Number(branch.volume) === 0 || factor === 0) continue;
     const targets = model.branches.filter((item) => item.id !== branch.id);
-    const movements = targets.map((target) => branch.movements?.[target.id] ?? "");
-    if (sumPercent(movements) !== "valid") return null;
-    for (const target of targets) {
-      const share = Number(branch.movements![target.id]);
-      if (share === 0) continue;
-      const profile = branch.movementProfiles?.[target.id];
-      if (!profile || profile.shares.length !== 12 || sumPercent(profile.shares) !== "valid") return null;
-      profile.shares.forEach((value, index) => {
-        periods[index] += captured * share / 100 * Number(value) / 100 * peoplePerCar * busFraction / 2;
-      });
-    }
+    const allocated = targets.reduce((sum, target) => sum + Number(branch.movements?.[target.id] || 0), 0);
+    if (allocated < 100 - 1e-6) return null;
+    const captured = targets.reduce((sum, target) => sum + Number(branch.volume) * Number(branch.movements?.[target.id] || 0) / 100 * Number(target.outgoingCapture?.rate || 0) / 100, 0);
+    if (captured === 0) continue;
+    const profile = branch.incomingProfile;
+    if (!profile || profile.shares.length !== 12 || incomingProfileStatus(profile) !== "valid") return null;
+    profile.shares.forEach((value, index) => { periods[index] += captured * Number(value || 0) / 100 * factor / 2; });
   }
   return periods.every(Number.isFinite) ? periods : null;
 }

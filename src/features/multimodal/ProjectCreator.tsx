@@ -5,10 +5,7 @@ import { Marker, type GeoJSONSource, type Map as MapLibreMap, type MapMouseEvent
 import type { FeatureCollection, Geometry } from "geojson";
 import { PROJECT_KEY, readProjects, validPolygon, type Parcel, type Position, type ProjectStore, type SiteProject } from "./project-zone";
 import { SimpleParkingEstimate } from "./SimpleParkingEstimate";
-import { ParkingReference } from "./ParkingReference";
-import { AccessReferences } from "./AccessReferences";
 import { TresumsWays } from "./TresumsWays";
-import { TrafficPanel } from "./TrafficPanel";
 import { RoundaboutPanel } from "./RoundaboutPanel";
 import { StationServicePanel } from "./StationServicePanel";
 import { zoneArea } from "./zone-area";
@@ -22,25 +19,17 @@ import { groupForLayer } from "../../map";
 type Draft = { id: string; name: string; mode: "parcels" | "polygon"; parcels: Parcel[]; points: Position[] };
 const emptyCollection: FeatureCollection<Geometry> = { type: "FeatureCollection", features: [] };
 
-export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, sourceStatus, legacyActive }: { map: MapLibreMap | null; ready: boolean; open: boolean; mapAction: React.MutableRefObject<boolean>; onEditingChange: (editing: boolean) => void; sourceStatus: string; legacyActive: boolean }) {
+export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, sourceStatus, cadastre, legacyActive }: { map: MapLibreMap | null; ready: boolean; open: boolean; mapAction: React.MutableRefObject<boolean>; onEditingChange: (editing: boolean) => void; sourceStatus: string; cadastre: FeatureCollection<Parcel["geometry"], Parcel["properties"]> | null; legacyActive: boolean }) {
   const [store, setStore] = useState<ProjectStore>({ version: 1, projects: [] });
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [estimateVersion, setEstimateVersion] = useState(0);
-  const [accessEditing, setAccessEditing] = useState(false);
-  const onAccessEditingChange = useCallback((editing: boolean) => setAccessEditing(editing), []);
-  const [trafficEditing, setTrafficEditing] = useState(false);
   const [roundaboutEditing, setRoundaboutEditing] = useState(false);
   const [exampleEditing, setExampleEditing] = useState(false);
   const [parkingPreview, setParkingPreview] = useState<{ projectId: string; height: number } | null>(null);
   const onExampleEditingChange = useCallback((editing: boolean) => setExampleEditing(editing), []);
   const onRoundaboutEditingChange = useCallback((editing: boolean) => setRoundaboutEditing(editing), []);
-  const onTrafficEditingChange = useCallback((editing: boolean) => setTrafficEditing(editing), []);
-  const [parcels, setParcels] = useState<Parcel[] | null>(null);
-  const [parcelStatus, setParcelStatus] = useState("Chargement du cadastre…");
   const [showCadastre, setShowCadastre] = useState(true);
   const [ortho, setOrtho] = useState(false);
   const [orthoError, setOrthoError] = useState("");
@@ -48,7 +37,7 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
   const contextOriginal = useRef<{ id: string; group: "buildings" | "water"; visibility: "visible" | "none" }[]>([]);
   const lastRaw = useRef<string | null>(null);
   const draftRef = useRef(draft); draftRef.current = draft;
-  const parcelsRef = useRef(parcels); parcelsRef.current = parcels;
+  const parcelsRef = useRef(cadastre?.features ?? null); parcelsRef.current = cadastre?.features ?? null;
   const openRef = useRef(open); openRef.current = open;
   const active = store.projects.find((project) => project.id === activeId) ?? null;
 
@@ -77,18 +66,7 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
     const mobile = container.clientWidth < 760;
     map.fitBounds(projectParkingBounds(active.zone), { padding: mobile ? { top: 35, bottom: Math.round(container.clientHeight * 0.45), left: 25, right: 25 } : { top: 60, bottom: 60, left: 60, right: Math.min(420, Math.round(container.clientWidth * 0.35)) }, maxZoom: 17, pitch: 60, duration: 1000 });
   };
-  useEffect(() => { onEditingChange(open && (draft !== null || accessEditing || trafficEditing || roundaboutEditing || exampleEditing)); return () => onEditingChange(false); }, [open, draft !== null, accessEditing, trafficEditing, roundaboutEditing, exampleEditing, onEditingChange]);
-  useEffect(() => {
-    if (!draft || !open) return;
-    let cancelled = false;
-    setParcelStatus("Chargement du cadastre…");
-    fetch("/data/tresums/parcelles.json").then((response) => { if (!response.ok) throw Error(); return response.json(); }).then((data: FeatureCollection<Parcel["geometry"], Parcel["properties"]>) => {
-      if (cancelled) return;
-      if (data.type !== "FeatureCollection" || !Array.isArray(data.features)) throw Error();
-      setParcels(data.features); setParcelStatus("Cadastre chargé · septembre 2026");
-    }).catch(() => { if (!cancelled) { setParcels(null); setParcelStatus("Cadastre indisponible : utilisez le dessin libre ou réessayez plus tard."); } });
-    return () => { cancelled = true; };
-  }, [!!draft, open]);
+  useEffect(() => { onEditingChange(open && (draft !== null || roundaboutEditing || exampleEditing)); return () => onEditingChange(false); }, [open, draft !== null, roundaboutEditing, exampleEditing, onEditingChange]);
   useEffect(() => {
     if (!map || !ready) return;
     map.addSource("tresums-project-zone", { type: "geojson", data: emptyCollection });
@@ -203,16 +181,33 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
     } catch { setError("Enregistrement impossible : vérifiez la zone et le stockage, ou une modification dans un autre onglet. Le brouillon reste affiché."); }
   };
 
+
+  const deleteProject = () => {
+    if (!active || !window.confirm(`Supprimer le projet « ${active.name} » et sa zone de la liste ? Les données associées restent conservées dans ce navigateur.`)) return;
+    try {
+      if (localStorage.getItem(PROJECT_KEY) !== lastRaw.current) throw Error("Conflit entre onglets");
+      const next: ProjectStore = { ...store, projects: store.projects.filter((project) => project.id !== active.id) };
+      const raw = JSON.stringify(next);
+      readProjects(raw);
+      localStorage.setItem(PROJECT_KEY, raw);
+      lastRaw.current = raw;
+      setStore(next);
+      setActiveId(next.projects.at(-1)?.id ?? null);
+      setParkingPreview(null);
+      setError("");
+    } catch { setError("Suppression impossible : les projets ont peut-être changé dans un autre onglet. Rechargez avant de réessayer."); }
+  };
+
   return <section className="site-project" aria-label="Projets Trésums">
     <h3>Parcours de projet</h3>
-    {!draft && <><RoundaboutPanel projectId="" example blocked={legacyActive || accessEditing || trafficEditing || roundaboutEditing} onEditingChange={onExampleEditingChange} /><p>1. Définissez la zone, puis 2. estimez sa capacité et 3. décrivez le trafic.</p><button type="button" className="project-primary" disabled={!loaded || !ready || legacyActive || accessEditing || trafficEditing || roundaboutEditing} onClick={() => start()}>Créer un projet</button>{legacyActive && <p>Terminez ou annulez l’outil V0 en cours avant de créer un projet.</p>}
-      {store.projects.length > 0 && <><label className="project-field">Projet enregistré<select disabled={accessEditing || trafficEditing || roundaboutEditing} value={activeId ?? ""} onChange={(event) => setActiveId(event.target.value)}>{store.projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label>{active && <><p>Zone confirmée · {active.zone.kind === "parcels" ? `${active.zone.parcels.length} parcelle(s)` : "polygone libre"}</p><button type="button" disabled={legacyActive || accessEditing || trafficEditing || roundaboutEditing} onClick={() => start(active)}>Modifier la zone</button><SimpleParkingEstimate key={`simple-${active.id}-${advancedOpen}`} projectId={active.id} zone={active.zone} onSaved={() => setEstimateVersion((version) => version + 1)} /><RoundaboutPanel key={`roundabout-${active.id}`} projectId={active.id} projectArea={zoneArea(active.zone)} blocked={legacyActive || accessEditing || trafficEditing} onEditingChange={onRoundaboutEditingChange} onShowParking={map && ready ? showParking : undefined} onParkingSaved={(height) => setParkingPreview(height === null ? null : { projectId: active.id, height })} /><StationServicePanel key={`station-${active.id}`} projectId={active.id} />{parkingPreview?.projectId === active.id && <><p>Parking indicatif : {new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(parkingPreview.height)} m. Le volume couvre la zone sélectionnée ; il ne représente pas un plan ni une emprise construite validée.</p><button type="button" disabled={!map || !ready} onClick={() => showParking(parkingPreview.height)}>Voir le parking sur la carte</button><button type="button" onClick={() => setParkingPreview(null)}>Masquer le parking</button></>}<details><summary>Ancien outil de trafic par tronçon</summary><TrafficPanel key={`traffic-${active.id}`} projectId={active.id} map={map} ready={ready} open={open} blocked={legacyActive || accessEditing} onEditingChange={onTrafficEditingChange} /></details><details className="project-layers" onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}><summary>Données et outils précédents</summary>{advancedOpen && <><ParkingReference key={`capacity-${active.id}-${estimateVersion}`} projectId={active.id} zone={active.zone} map={map} ready={ready} /><AccessReferences key={`access-${active.id}`} projectId={active.id} map={map} ready={ready} open={open} blocked={legacyActive || trafficEditing || roundaboutEditing} onEditingChange={onAccessEditingChange} /></>}</details></>}</>}</>}
+    {!draft && <><RoundaboutPanel projectId="" example blocked={legacyActive || roundaboutEditing} onEditingChange={onExampleEditingChange} /><p>1. Définissez la zone, puis 2. estimez sa capacité et 3. décrivez le trafic.</p><button type="button" className="project-primary" disabled={!loaded || !ready || legacyActive || roundaboutEditing} onClick={() => start()}>Créer un projet</button>{legacyActive && <p>Terminez ou annulez l’outil V0 en cours avant de créer un projet.</p>}
+      {store.projects.length > 0 && <><label className="project-field">Projet enregistré<select disabled={roundaboutEditing} value={activeId ?? ""} onChange={(event) => setActiveId(event.target.value)}>{store.projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label>{active && <><button type="button" disabled={legacyActive || roundaboutEditing || exampleEditing} onClick={deleteProject}>Supprimer ce projet</button><p>Zone confirmée · {active.zone.kind === "parcels" ? `${active.zone.parcels.length} parcelle(s)` : "polygone libre"}</p><button type="button" disabled={legacyActive || roundaboutEditing} onClick={() => start(active)}>Modifier la zone</button><SimpleParkingEstimate key={`simple-${active.id}`} projectId={active.id} zone={active.zone} onSaved={() => {}} /><RoundaboutPanel key={`roundabout-${active.id}`} projectId={active.id} projectArea={zoneArea(active.zone)} blocked={legacyActive} onEditingChange={onRoundaboutEditingChange} onShowParking={map && ready ? showParking : undefined} onParkingSaved={(height) => setParkingPreview(height === null ? null : { projectId: active.id, height })} /><StationServicePanel key={`station-${active.id}`} projectId={active.id} />{parkingPreview?.projectId === active.id && <><p>Parking indicatif : {new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(parkingPreview.height)} m. Le volume couvre la zone sélectionnée ; il ne représente pas un plan ni une emprise construite validée.</p><button type="button" disabled={!map || !ready} onClick={() => showParking(parkingPreview.height)}>Voir le parking sur la carte</button><button type="button" onClick={() => setParkingPreview(null)}>Masquer le parking</button></>}</>}</>}</>}
     {draft && <div className="project-step" role="region" aria-label="Définir la zone du projet">
       <h3>1. Définir la zone</h3><p>Choisissez une méthode, puis touchez la carte. La zone colorée est une proposition, pas un bornage.</p>
       <label className="project-field">Nom du projet<input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Ex. Trésums" /></label>
       <fieldset><legend>Méthode de sélection</legend><label><input type="radio" name="zone-mode" checked={draft.mode === "parcels"} onChange={() => setDraft({ ...draft, mode: "parcels" })} /> Parcelles cadastrales</label><label><input type="radio" name="zone-mode" checked={draft.mode === "polygon"} onChange={() => setDraft({ ...draft, mode: "polygon" })} /> Dessin libre</label></fieldset>
-      {draft.mode === "parcels" ? <><p role="status">{sourceStatus.startsWith("Cadastre indisponible") ? "Cadastre indisponible : utilisez le dessin libre ou réessayez plus tard." : sourceStatus.startsWith("Cadastre chargé") ? parcelStatus : sourceStatus}</p><p>Touchez une parcelle pour l’ajouter ou la retirer. {draft.parcels.length} sélectionnée(s).</p>{draft.parcels.length > 0 && <ul>{draft.parcels.map((parcel) => <li key={parcel.properties.id}>{parcel.properties.id} <button type="button" onClick={() => setDraft({ ...draft, parcels: draft.parcels.filter((item) => item.properties.id !== parcel.properties.id) })}>Retirer {parcel.properties.id}</button></li>)}</ul>}{!showCadastre && <p>Affichez le cadastre dans les couches pour sélectionner une parcelle.</p>}</> : <><p role="status">{draft.points.length} sommet(s). Placez au moins trois points ; déplacez les repères ou touchez un segment pour ajouter un sommet.</p><button type="button" disabled={!draft.points.length} onClick={() => setDraft({ ...draft, points: draft.points.slice(0, -1) })}>Retirer le dernier sommet</button></>}
-      <details className="project-layers"><summary>Couches de la carte</summary><div><label className="tresums-way-control"><input type="checkbox" checked={ortho} onChange={(event) => { setOrthoError(""); setOrtho(event.target.checked); }} /> Orthophotographie IGN</label><p>Photographie aérienne non temps réel · © IGN, <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a>. Le fond initial reste disponible en décochant.</p>{orthoError && <p role="alert">{orthoError}</p>}<label className="tresums-way-control"><input type="checkbox" checked={showCadastre} onChange={(event) => setShowCadastre(event.target.checked)} /> Cadastre · DGFiP / Etalab 2026</label><p>Le cadastre est indicatif, sans valeur de bornage. <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a>.</p><label className="tresums-way-control"><input type="checkbox" checked={contextLayers.buildings} onChange={(event) => setContextLayers({ ...contextLayers, buildings: event.target.checked })} /> Bâtiments du fond</label><label className="tresums-way-control"><input type="checkbox" checked={contextLayers.water} onChange={(event) => setContextLayers({ ...contextLayers, water: event.target.checked })} /> Eau du fond</label><p>Fond OpenFreeMap / OpenStreetMap : données évolutives, sans garantie de précision.</p><TresumsWays map={map} ready={ready} open={open && !!draft} mapAction={mapAction} /></div></details>
+      {draft.mode === "parcels" ? <><p role="status">{sourceStatus}</p><p>Touchez une parcelle pour l’ajouter ou la retirer. {draft.parcels.length} sélectionnée(s).</p>{draft.parcels.length > 0 && <ul>{draft.parcels.map((parcel) => <li key={parcel.properties.id}>{parcel.properties.id} <button type="button" onClick={() => setDraft({ ...draft, parcels: draft.parcels.filter((item) => item.properties.id !== parcel.properties.id) })}>Retirer {parcel.properties.id}</button></li>)}</ul>}{!showCadastre && <p>Affichez le cadastre dans les couches pour sélectionner une parcelle.</p>}</> : <><p role="status">{draft.points.length} sommet(s). Placez au moins trois points ; déplacez les repères ou touchez un segment pour ajouter un sommet.</p><button type="button" disabled={!draft.points.length} onClick={() => setDraft({ ...draft, points: draft.points.slice(0, -1) })}>Retirer le dernier sommet</button></>}
+      <details className="project-layers"><summary>Couches de la carte</summary><div><label className="tresums-way-control"><input type="checkbox" checked={ortho} onChange={(event) => { setOrthoError(""); setOrtho(event.target.checked); }} /> Orthophotographie IGN</label><p>Photographie aérienne non temps réel · © IGN, <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a>. Le fond initial reste disponible en décochant.</p>{orthoError && <p role="alert">{orthoError}</p>}<label className="tresums-way-control"><input type="checkbox" checked={showCadastre} onChange={(event) => setShowCadastre(event.target.checked)} /> Cadastre · DGFiP / IGN</label><p>Parcelles chargées selon la zone affichée via API Carto IGN. Le cadastre est indicatif, sans valeur de bornage. <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a>.</p><label className="tresums-way-control"><input type="checkbox" checked={contextLayers.buildings} onChange={(event) => setContextLayers({ ...contextLayers, buildings: event.target.checked })} /> Bâtiments du fond</label><label className="tresums-way-control"><input type="checkbox" checked={contextLayers.water} onChange={(event) => setContextLayers({ ...contextLayers, water: event.target.checked })} /> Eau du fond</label><p>Fond OpenFreeMap / OpenStreetMap : données évolutives, sans garantie de précision.</p><TresumsWays map={map} ready={ready} open={open && !!draft} mapAction={mapAction} /></div></details>
       <div className="project-actions"><button type="button" className="project-primary" onClick={confirm}>Confirmer la zone</button><button type="button" onClick={() => { setDraft(null); setError(""); }}>Annuler</button></div>
     </div>}
     {error && <p role="alert">{error}</p>}
