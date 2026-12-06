@@ -10,6 +10,8 @@ for (const width of [1440, 390]) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Chargement de la carte d’Annecy…")).toBeHidden({ timeout: 90000 });
     await page.getByRole("button", { name: "Menu Trésums" }).click();
+    await expect(page.getByText("Ancien outil de trafic par tronçon")).toHaveCount(0);
+    await expect(page.getByText("Données et outils précédents")).toHaveCount(0);
     await page.getByRole("button", { name: "Ouvrir l’exemple" }).click();
     const dialog = page.getByRole("dialog", { name: "Circulation autour du projet" });
     await expect(dialog.getByRole("img", { name: /Schéma fictif/ })).toBeVisible();
@@ -48,7 +50,7 @@ for (const width of [1440, 390]) {
     await dialog.getByRole("group", { name: "Sévrier" }).getByLabel("Provenance du taux de sortie ou hypothèse").fill("Hypothèse de test");
     await expect(dialog.getByRole("group", { name: "Sévrier" }).getByText("Flux sortant : 100 véhicules/jour")).toBeVisible();
     await expect(dialog.getByRole("group", { name: "Sévrier" }).getByText("Captation estimée : 5 voitures/jour")).toBeVisible();
-    await expect(dialog.getByText(/Total estimé : inconnu/)).toBeVisible();
+    await expect(dialog.getByText("Total estimé : 5 voitures/jour")).toBeVisible();
     await dialog.getByRole("group", { name: "Centre Annecy" }).getByLabel("Taux de captation de la sortie (%)").fill("10");
     await dialog.getByRole("group", { name: "Périphérie" }).getByLabel("Taux de captation de la sortie (%)").fill("0");
     await expect(dialog.getByText("Total estimé : 8 voitures/jour")).toBeVisible();

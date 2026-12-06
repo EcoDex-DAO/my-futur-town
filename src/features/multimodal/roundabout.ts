@@ -56,7 +56,8 @@ export function incomingProfileStatus(profile: Branch["incomingProfile"]): "unkn
   if (!profile) return "unknown";
   const supplied = profile.shares.filter((value) => value.trim() !== "").map(Number);
   if (supplied.some((value) => !Number.isFinite(value) || value < 0 || value > 100) || supplied.reduce((sum, value) => sum + value, 0) > 100 + 1e-6) return "invalid";
-  return sumPercent(profile.shares);
+  const total = supplied.reduce((sum, value) => sum + value, 0);
+  return Math.abs(total - 100) <= 1e-6 ? "valid" : "unknown";
 }
 export function outgoing(model: Roundabout, branchId: string): number | null {
   let total = 0;
@@ -94,7 +95,9 @@ export function captureEstimate(_branch: Branch): number | null {
 export function outgoingCaptureEstimate(model: Roundabout, branch: Branch): number | null {
   const rate = branch.outgoingCapture?.rate ?? "";
   const volume = movementOutgoing(model, branch.id);
-  if (volume === null || !rate.trim() || !captureRateValid(rate)) return null;
+  if (!captureRateValid(rate)) return null;
+  if (!rate.trim() || Number(rate) === 0) return 0;
+  if (volume === null) return null;
   const result = volume * Number(rate) / 100;
   return Number.isFinite(result) ? result : null;
 }
@@ -120,7 +123,7 @@ export function calculateCaptureSizing(model: Roundabout): { spaces: number | nu
   if (spaces !== null && !Number.isSafeInteger(spaces)) return { spaces: null, levels: null, height: null, error: "La capacité calculée dépasse les limites du modèle." };
   if (assumptions?.design) {
     const design = assumptions.design;
-    const pmrPercent = parse(design.pmrPercent, 0, 100), pmrArea = parse(design.pmrArea, Number.MIN_VALUE, 1000);
+    const pmrPercent = parse(design.pmrPercent || "0", 0, 100), pmrArea = parse(design.pmrArea, Number.MIN_VALUE, 1000);
     const rampWidth = parse(design.rampWidth, Number.MIN_VALUE, 30), rampSlope = parse(design.rampSlope, Number.MIN_VALUE, 100);
     const accessArea = parse(design.accessArea, 0, 1_000_000);
     const empty = { spaces, levels: null, height: null, ordinary: null, pmr: null, rampLength: null, rampArea: null };
@@ -161,7 +164,7 @@ export function calculateCaptureModes(model: Roundabout): { people: number | nul
     return Number.isFinite(n) && n >= 0 && n <= max ? n : "invalid";
   };
   const peoplePerCar = parse(modes?.peoplePerCar, 20);
-  const shares = [parse(modes?.bus, 100), parse(modes?.bike, 100), parse(modes?.walking, 100)];
+  const shares = [parse(modes?.bus || "0", 100), parse(modes?.bike || "0", 100), parse(modes?.walking || "0", 100)];
   if (peoplePerCar === "invalid" || shares.includes("invalid") || shares.reduce<number>((sum, value) => sum + (typeof value === "number" ? value : 0), 0) > 100 + 1e-9) return { people: null, bus: null, bike: null, walking: null, remaining: null, error: "Vérifiez les hypothèses : personnes par voiture entre 0 et 20, parts entre 0 et 100 %, pour un total ne dépassant pas 100 %." };
   const total = captureTotal(model);
   const people = total === null || peoplePerCar === null ? null : total * peoplePerCar;

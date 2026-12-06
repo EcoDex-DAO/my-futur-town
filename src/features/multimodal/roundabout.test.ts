@@ -19,7 +19,7 @@ describe("giratoire fictif", () => {
     model.parkingSizing = { coefficient: "0.5", areaPerLevel: "250", areaPerSpace: "25", levelHeight: "3", design };
     expect(calculateCaptureSizing(model)).toEqual({ spaces: 15, ordinary: 14, pmr: 1, levels: 4, height: 12, rampLength: 20, rampArea: 70, error: null });
     design.pmrPercent = "";
-    expect(calculateCaptureSizing(model).levels).toBeNull();
+    expect(calculateCaptureSizing(model).levels).toBe(3);
     design.pmrPercent = "2";
     design.rampSlope = "0";
     expect(calculateCaptureSizing(model).error).not.toBeNull();
@@ -45,7 +45,7 @@ describe("giratoire fictif", () => {
     const model = newRoundabout();
     completeFlows(model);
     model.captureModes = { peoplePerCar: "1.5", bus: "40", bike: "20", walking: "" };
-    expect(calculateCaptureModes(model)).toEqual({ people: 45, bus: 18, bike: 9, walking: null, remaining: null, error: null });
+    expect(calculateCaptureModes(model)).toEqual({ people: 45, bus: 18, bike: 9, walking: 0, remaining: 18, error: null });
     model.captureModes.walking = "10";
     expect(calculateCaptureModes(model).remaining).toBe(13.5);
     expect(readRoundabout(JSON.stringify(model)).captureModes).toEqual(model.captureModes);
@@ -69,7 +69,7 @@ describe("giratoire fictif", () => {
     expect(calculateCaptureSizing(model).error).not.toBeNull();
     model.branches[0].outgoingCapture = undefined;
     model.parkingSizing.areaPerLevel = "100";
-    expect(calculateCaptureSizing(model).spaces).toBeNull();
+    expect(calculateCaptureSizing(model).spaces).toBe(20);
     expect(() => readRoundabout(JSON.stringify({ ...model, parkingSizing: { coefficient: 2 } }))).toThrow();
   });
   it("estime la captation par branche et conserve les inconnues", () => {
@@ -79,8 +79,8 @@ describe("giratoire fictif", () => {
     b.volume = "0"; b.capture = { rate: "0", source: "" };
     c.volume = "100";
     expect(captureEstimate(a)).toBeNull();
-    expect(outgoingCaptureEstimate(model, b)).toBeNull();
-    expect(captureTotal(model)).toBeNull();
+    expect(outgoingCaptureEstimate(model, b)).toBe(0);
+    expect(captureTotal(model)).toBe(0);
     a.movements = { [b.id]: "25", [c.id]: "75" }; b.movements = { [a.id]: "50", [c.id]: "50" }; c.movements = { [a.id]: "100", [b.id]: "0" };
     a.outgoingCapture = { rate: "10", source: "sortie" }; b.outgoingCapture = { rate: "20", source: "sortie" }; c.outgoingCapture = { rate: "5", source: "sortie" };
     expect(outgoingCaptureEstimate(model, a)).toBe(10);
@@ -105,7 +105,7 @@ describe("giratoire fictif", () => {
     expect(JSON.stringify(reopened)).toBe(raw);
     expect(reopened.branches[0].incomingProfile).toBeUndefined();
     expect(reopened.branches[0].outgoingCapture).toBeUndefined();
-    expect(captureTotal(reopened)).toBeNull();
+    expect(captureTotal(reopened)).toBe(0);
     reopened.branches[0].incomingProfile = { shares: ["25", ...Array(11).fill("")], source: "entrée" };
     expect(incomingProfileStatus(reopened.branches[0].incomingProfile)).toBe("unknown");
     const roundTrip = readRoundabout(JSON.stringify(reopened));
@@ -113,6 +113,19 @@ describe("giratoire fictif", () => {
     expect(roundTrip.branches[0].movementProfiles).toEqual(a.movementProfiles);
     expect(roundTrip.branches[0].users.travail).toBe("42");
     expect(roundTrip.branches[0].incomingProfile?.shares[0]).toBe("25");
+  });
+  it("utilise zéro pour les taux vides sans modifier les données enregistrées", () => {
+    const model = newRoundabout();
+    completeFlows(model);
+    model.branches[0].outgoingCapture = { rate: "", source: "inchangée" };
+    model.captureModes = { peoplePerCar: "2", bus: "", bike: "25", walking: "" };
+    const saved = JSON.stringify(model);
+    expect(outgoingCaptureEstimate(model, model.branches[0])).toBe(0);
+    expect(calculateCaptureModes(model)).toEqual({ people: 40, bus: 0, bike: 10, walking: 0, remaining: 30, error: null });
+    expect(JSON.stringify(readRoundabout(saved))).toBe(saved);
+    const profile = { shares: ["100", ...Array(11).fill("")], source: "" };
+    expect(incomingProfileStatus(profile)).toBe("valid");
+    expect(profile.shares[1]).toBe("");
   });
   it("sépare les mouvements des anciennes destinations et conserve les soldes inconnus", () => {
     const model = newRoundabout();
