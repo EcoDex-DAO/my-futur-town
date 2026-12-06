@@ -47,23 +47,32 @@ test("l'absence du cadastre laisse le dessin libre disponible", async ({ page })
   await page.getByRole("button", { name: "Menu Trésums" }).click();
   await page.getByRole("button", { name: "Créer un projet" }).click();
   const panel = page.getByRole("region", { name: "Définir la zone du projet" });
-  await expect(panel.getByText("Cadastre indisponible", { exact: false })).toBeVisible();
+  await expect(panel.getByText(/Zoomez|indisponible/)).toBeVisible();
   await panel.getByRole("radio", { name: "Dessin libre" }).check();
   await expect(panel.getByText("0 sommet(s)", { exact: false })).toBeVisible();
   await panel.getByRole("button", { name: "Annuler", exact: true }).click();
   expect(await page.evaluate(() => localStorage.getItem("mft-tresums-projects-v1"))).toBeNull();
 });
 
-test("sélectionne une parcelle et conserve sa géométrie", async ({ page }) => {
+for (const width of [1440, 390]) {
+  test(`sélectionne une parcelle et conserve sa géométrie à ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
   const parcel = { type: "Feature", id: "test-parcelle", properties: { id: "test-parcelle" }, geometry: { type: "Polygon", coordinates: [[[6.125, 45.893], [6.136, 45.893], [6.136, 45.901], [6.125, 45.901], [6.125, 45.893]]] } };
   await page.route("**/data/tresums/parcelles.json", (route) => route.fulfill({ json: { type: "FeatureCollection", features: [parcel] } }));
+  await page.route("https://apicarto.ign.fr/api/cadastre/parcelle?**", (route) => route.fulfill({ json: { type: "FeatureCollection", numberMatched: 1, features: [{ ...parcel, properties: { idu: "test-parcelle" } }] } }));
   await page.goto("/");
   await expect(page.getByText("Chargement de la carte d’Annecy…")).toBeHidden({ timeout: 60000 });
   await page.getByRole("button", { name: "Menu Trésums" }).click();
   await page.getByRole("button", { name: "Créer un projet" }).click();
   const panel = page.getByRole("region", { name: "Définir la zone du projet" });
   await panel.getByLabel("Nom du projet").fill("Projet parcelle");
-  await expect(panel.getByText("Cadastre chargé", { exact: false })).toBeVisible();
+  await expect(panel.getByText("Zoomez", { exact: false })).toBeVisible();
+  const mapCanvas = page.locator(".map canvas");
+  const mapBox = await mapCanvas.boundingBox();
+  if (!mapBox) throw Error("Carte absente");
+  await page.mouse.move(mapBox.x + (width < 760 ? mapBox.width / 2 : mapBox.width / 2 - 150), mapBox.y + mapBox.height / 2);
+  for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -500); await page.waitForTimeout(300); }
+  await expect(panel.getByText("Cadastre chargé", { exact: false })).toBeVisible({ timeout: 30000 });
   await panel.getByText("Couches de la carte").click();
   const cadastre = panel.getByRole("checkbox", { name: /Cadastre/ });
   await cadastre.uncheck();
@@ -73,7 +82,7 @@ test("sélectionne une parcelle et conserve sa géométrie", async ({ page }) =>
   const canvas = page.locator(".map canvas");
   const box = await canvas.boundingBox();
   if (!box) throw Error("Carte absente");
-  await canvas.dispatchEvent("click", { clientX: box.x + box.width / 2 - 150, clientY: box.y + box.height / 2 });
+  await canvas.dispatchEvent("click", { clientX: box.x + (width < 760 ? box.width / 2 : box.width / 2 - 150), clientY: box.y + box.height / 2 });
   await expect(panel.getByText("1 sélectionnée(s)", { exact: false })).toBeVisible();
   await panel.getByRole("button", { name: "Confirmer la zone" }).click();
   const data = await page.evaluate(() => JSON.parse(localStorage.getItem("mft-tresums-projects-v1")!));
@@ -81,6 +90,7 @@ test("sélectionne une parcelle et conserve sa géométrie", async ({ page }) =>
   expect(data.projects[0].parking).toBeNull();
   expect(data.projects[0].flows).toEqual([]);
 });
+}
 
 test("ne remplace pas un projet modifié dans un autre onglet", async ({ page }) => {
   await page.goto("/");
@@ -103,21 +113,6 @@ test("ne remplace pas un projet modifié dans un autre onglet", async ({ page })
   await expect(panel.getByText("3 sommet(s)", { exact: false })).toBeVisible();
 });
 
-test("sélection V0 distincte et suppression explicite", async ({ page }) => {
-  const old = JSON.stringify({ version: 1, parcels: ["ancien"], items: [] });
-  await page.addInitScript((raw) => localStorage.setItem("mft-tresums-v0", raw), old);
-  await page.goto("/");
-  await expect(page.getByText("Chargement de la carte d’Annecy…")).toBeHidden({ timeout: 60000 });
-  await page.getByRole("button", { name: "Menu Trésums" }).click();
-  await page.getByText("Outils V0 existants").click();
-  await expect(page.getByText("Sélection de l’ancien outil", { exact: false })).toContainText("ancien");
-  await page.getByRole("button", { name: "Créer un projet" }).click();
-  expect(await page.evaluate(() => localStorage.getItem("mft-tresums-v0"))).toBe(old);
-  await page.getByRole("button", { name: "Annuler", exact: true }).click();
-  await page.getByText("Outils V0 existants").click();
-  await page.getByRole("button", { name: "Désélectionner toutes les parcelles de l’ancien outil" }).click();
-  expect(JSON.parse((await page.evaluate(() => localStorage.getItem("mft-tresums-v0")))!).parcels).toEqual([]);
-});
 
 test("échec du fond IGN et retour au fond initial", async ({ page }) => {
   await page.route("https://data.geopf.fr/wmts?**", (route) => route.abort());

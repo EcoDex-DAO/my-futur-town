@@ -85,6 +85,8 @@ describe("capacité de référence", () => {
   it("calcule le total et ses sous-ensembles sans dépasser la surface", () => {
     expect(estimatedBreakdown(1000, "100", "25", "33", "2")).toEqual({ total: 39, ordinary: 38, pmr: 1 });
     expect(estimatedBreakdown(1000, "50", "25", "33", "0")).toEqual({ total: 20, ordinary: 20, pmr: 0 });
+    expect(estimatedBreakdown(1000, "50", "25", "33", "")).toEqual({ total: 20, ordinary: 20, pmr: 0 });
+    expect(estimatedBreakdown(1000, "", "25", "33", "2")).toEqual({ total: 0, ordinary: 0, pmr: 0 });
     expect(estimatedBreakdown(33, "100", "25", "33", "100")).toEqual({ total: 1, ordinary: 0, pmr: 1 });
     expect(estimatedBreakdown(0, "100", "25", "33", "2")).toEqual({ total: 0, ordinary: 0, pmr: 0 });
     expect(estimatedBreakdown(null, "100", "25", "33", "2")).toBeNull();
