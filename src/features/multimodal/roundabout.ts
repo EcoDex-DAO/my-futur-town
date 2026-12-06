@@ -193,8 +193,9 @@ export function movementOutgoing(model: Roundabout, branchId: string): number | 
     if (Number(branch.volume) === 0) continue;
     const values = model.branches.filter((b) => b.id !== branch.id).map((b) => branch.movements?.[b.id] ?? "");
     const allocated = values.reduce((sum, v) => sum + (v.trim() ? Number(v) : 0), 0);
-    if (values.some((v) => !v.trim()) || allocated < 100 - 1e-6) return null;
-    total += Number(branch.volume) * Number(branch.movements?.[branchId]) / 100;
+    if (allocated < 100 - 1e-6) return null;
+    // Once 100% is allocated, any empty movement contributes zero without changing saved data.
+    total += Number(branch.volume) * Number(branch.movements?.[branchId] ?? "") / 100;
   }
   return total;
 }

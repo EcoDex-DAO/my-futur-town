@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, outgoingCaptureEstimate, incomingProfileStatus, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing, defaultParkingDesign } from "./roundabout";
+import { ROUNDABOUT_EXAMPLE_KEY, defaultProfile, newBranch, newRoundabout, readRoundabout, roundaboutKey, saveRoundabout, outgoing, sumPercent, movementOutgoing, movementStatus, captureEstimate, outgoingCaptureEstimate, incomingProfileStatus, captureTotal, captureRateValid, calculateCaptureSizing, calculateCaptureModes, defaultParkingSizing, defaultParkingDesign } from "./roundabout";
 
 function completeFlows(model: ReturnType<typeof newRoundabout>) {
   model.branches.forEach((b) => { b.volume = "100"; b.movements = Object.fromEntries(model.branches.filter((other) => other.id !== b.id).map((other) => [other.id, "50"])); b.outgoingCapture = { rate: "10", source: "hypothèse" }; });
@@ -132,6 +132,24 @@ describe("giratoire fictif", () => {
     const restored = readRoundabout(JSON.stringify(model));
     expect(restored.branches[0].destinations[b.id]).toBe("99");
     expect(restored.branches[0].movements?.[b.id]).toBe("33.3");
+  });
+  it("calcule les sorties quand 100 % sont répartis malgré des cases vides", () => {
+    const model = newRoundabout();
+    const [a, b, c] = model.branches;
+    model.branches.push(newBranch("exterieur", "Extérieur"));
+    const d = model.branches[3];
+    a.volume = "100"; b.volume = "200"; c.volume = "300"; d.volume = "400";
+    a.movements = { [b.id]: "20", [c.id]: "80" };
+    b.movements = { [a.id]: "60", [c.id]: "40" };
+    c.movements = { [a.id]: "80", [b.id]: "20" };
+    d.movements = { [a.id]: "80", [b.id]: "15", [c.id]: "5" };
+    const before = JSON.stringify(model);
+    expect(model.branches.map((branch) => movementOutgoing(model, branch.id))).toEqual([680, 140, 180, 0]);
+    expect(JSON.stringify(model)).toBe(before);
+    a.movements[c.id] = "79";
+    expect(movementOutgoing(model, d.id)).toBeNull();
+    a.movements[c.id] = "80"; a.volume = "";
+    expect(movementOutgoing(model, d.id)).toBeNull();
   });
   it("reprend les anciens profils et enregistre indépendamment un profil de mouvement partiel", () => {
     const old = newRoundabout();

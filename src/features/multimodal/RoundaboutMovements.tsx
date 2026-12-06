@@ -25,7 +25,7 @@ export function IncomingProfileEditor({ branch, updateBranch }: Pick<Props, "upd
 }
 
 export function MovementEditor({ model, updateBranch }: Props) {
-  return <><h3>3. Répartition entre branches</h3><p>Pour chaque entrée, indiquez les parts connues vers les autres branches. Le solde reste inconnu. Une branche de sortie n’est pas une destination finale. Sur petit écran, faites défiler le tableau horizontalement.</p>
+  return <><h3>3. Répartition entre branches</h3><p>Pour chaque entrée, indiquez les parts connues vers les autres branches. Le solde reste inconnu. Lorsque le total atteint 100 %, les cases vides représentent 0 % pour le calcul, sans modifier la saisie. Une branche de sortie n’est pas une destination finale. Sur petit écran, faites défiler le tableau horizontalement.</p>
     <div className="traffic-table-wrap"><table aria-label="Répartition entre branches"><thead><tr><th>Entrée</th>{model.branches.map((b) => <th key={b.id}>{b.name}</th>)}<th>Total saisi</th><th>Solde inconnu</th></tr></thead><tbody>{model.branches.map((b) => {
       const sum = targets(model, b).reduce((n, target) => n + (Number(b.movements?.[target.id]) || 0), 0);
       return <tr key={b.id}><th scope="row">{b.name}</th>{model.branches.map((target) => <td key={target.id}>{target.id === b.id ? "—" : <input aria-label={b.name + " vers " + target.name + " (%)"} type="number" min="0" max="100" step="any" placeholder="Inconnu" value={b.movements?.[target.id] ?? ""} onChange={(e) => updateBranch(b.id, { movements: { ...b.movements, [target.id]: e.target.value } })} />}</td>)}<td>{fmt(sum)} %</td><td>{movementStatus(b, model.branches) === "invalid" ? "Invalide" : fmt(Math.max(0, 100 - sum)) + " %"}</td></tr>;
