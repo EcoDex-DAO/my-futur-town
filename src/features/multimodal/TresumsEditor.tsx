@@ -7,6 +7,8 @@ import { segmentHit } from "./segment-insertion";
 import { showSegmentPreview } from "./segment-preview";
 import { surveyMarker } from "./survey-marker";
 import { ProjectCreator } from "./ProjectCreator";
+import { fetchCadastre } from "./cadastre";
+import type { Parcel } from "./project-zone";
 
 type Kind = "circulation" | "acces" | "sens" | "parking";
 type Position = [number, number];
@@ -31,6 +33,8 @@ export function TresumsEditor({ map, ready, open, mapAction }: { map: MapLibreMa
   const [doc, setDoc] = useState<Document>(EMPTY);
   const [storageError, setStorageError] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const localCadastre = useRef<FeatureCollection<Parcel["geometry"], Parcel["properties"]> | null>(null);
+  const [cadastre, setCadastre] = useState<FeatureCollection<Parcel["geometry"], Parcel["properties"]> | null>(null);
   const [sourceStatus, setSourceStatus] = useState("Chargement du cadastre…");
   const [mode, setMode] = useState<Kind | "parcel" | null>(null);
   const [points, setPoints] = useState<Position[]>([]);
@@ -58,13 +62,17 @@ export function TresumsEditor({ map, ready, open, mapAction }: { map: MapLibreMa
   useEffect(() => {
     if (!map || !ready) return;
     let cancelled = false;
+    const emptyCadastre: FeatureCollection<Parcel["geometry"], Parcel["properties"]> = { type: "FeatureCollection", features: [] };
+    map.addSource("tresums-parcels", { type: "geojson", data: emptyCadastre, attribution: "DGFiP / IGN, cadastre — Licence Ouverte 2.0" });
+    map.addLayer({ id: "tresums-parcel-fill", type: "fill", source: "tresums-parcels", paint: { "fill-color": "#edb44d", "fill-opacity": 0.08 } });
+    map.addLayer({ id: "tresums-parcel-line", type: "line", source: "tresums-parcels", paint: { "line-color": "#a85e2c", "line-width": 1.5 } });
     fetch("/data/tresums/parcelles.json").then((r) => { if (!r.ok) throw Error(); return r.json(); }).then((data) => {
       if (cancelled) return;
-      map.addSource("tresums-parcels", { type: "geojson", data, attribution: "DGFiP / Etalab, cadastre 2026 — Licence Ouverte 2.0" });
-      map.addLayer({ id: "tresums-parcel-fill", type: "fill", source: "tresums-parcels", paint: { "fill-color": "#edb44d", "fill-opacity": 0.08 } });
-      map.addLayer({ id: "tresums-parcel-line", type: "line", source: "tresums-parcels", paint: { "line-color": "#a85e2c", "line-width": 1.5 } });
-      setSourceStatus("Cadastre chargé · septembre 2026");
-    }).catch(() => { if (!cancelled) setSourceStatus("Cadastre indisponible. La carte et les hypothèses restent utilisables."); });
+      (map.getSource("tresums-parcels") as GeoJSONSource | undefined)?.setData(data);
+      localCadastre.current = data;
+      setCadastre(data);
+      setSourceStatus("Cadastre chargé · extrait local Trésums · septembre 2026");
+    }).catch(() => { if (!cancelled) { setCadastre(emptyCadastre); setSourceStatus("Cadastre local indisponible ; zoomez pour consulter le service national."); } });
     map.addSource("tresums-items", { type: "geojson", data: features([]) });
     map.addLayer({ id: "tresums-areas", type: "fill", source: "tresums-items", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#336f7c", "fill-opacity": 0.35 } });
     map.addLayer({ id: "tresums-lines", type: "line", source: "tresums-items", filter: ["!=", ["geometry-type"], "Point"], paint: { "line-color": "#146271", "line-width": 4, "line-dasharray": [2, 1] } });
@@ -98,6 +106,44 @@ export function TresumsEditor({ map, ready, open, mapAction }: { map: MapLibreMa
       for (const id of ["tresums-parcels", "tresums-items"]) if (map.getSource(id)) map.removeSource(id);
     };
   }, [map, ready]);
+  useEffect(() => {
+    if (!map || !ready || !open || !projectEditing || !cadastre || !map.getSource("tresums-parcels")) return;
+    let controller: AbortController | null = null;
+    let sequence = 0;
+    const update = () => {
+      controller?.abort();
+      const current = ++sequence;
+      const empty: FeatureCollection<Parcel["geometry"], Parcel["properties"]> = { type: "FeatureCollection", features: [] };
+      (map.getSource("tresums-parcels") as GeoJSONSource | undefined)?.setData(empty);
+      setCadastre(empty);
+      if (map.getZoom() < 16) {
+        setSourceStatus("Zoomez pour charger les parcelles cadastrales de la zone affichée.");
+        return;
+      }
+      controller = new AbortController();
+      const bounds = map.getBounds();
+      setSourceStatus("Chargement des parcelles de la zone affichée…");
+      fetchCadastre({ west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() }, controller.signal).then((data) => {
+        if (sequence !== current) return;
+        (map.getSource("tresums-parcels") as GeoJSONSource | undefined)?.setData(data);
+        setCadastre(data);
+        setSourceStatus("Cadastre chargé pour la zone affichée · API Carto IGN");
+      }).catch((error) => {
+        if (sequence !== current || controller?.signal.aborted) return;
+        setSourceStatus(error instanceof Error && error.message.startsWith("Zoomez") ? error.message : "Cadastre indisponible : vérifiez la connexion ou utilisez le dessin libre.");
+      });
+    };
+    map.on("moveend", update);
+    update();
+    return () => {
+      sequence++; controller?.abort(); map.off("moveend", update);
+      if (localCadastre.current && map.getSource("tresums-parcels")) {
+        (map.getSource("tresums-parcels") as GeoJSONSource).setData(localCadastre.current);
+        setCadastre(localCadastre.current);
+        setSourceStatus("Cadastre chargé · extrait local Trésums · septembre 2026");
+      }
+    };
+  }, [map, ready, open, projectEditing, !!cadastre]);
   useEffect(() => {
     if (!map || !ready) return;
     (map.getSource("tresums-items") as GeoJSONSource | undefined)?.setData(features(doc.items));
@@ -149,7 +195,7 @@ export function TresumsEditor({ map, ready, open, mapAction }: { map: MapLibreMa
   return <section aria-label="Préparation des Trésums" className={`tresums-editor${projectEditing ? " is-project-editing" : ""}`}>
     <h2>Projet · Trésums</h2>
     <p>Cadastre et hypothèses indicatifs : ni bornage, ni étude de faisabilité.</p>
-    <ProjectCreator map={map} ready={ready} open={open} mapAction={mapAction} onEditingChange={onProjectEditing} sourceStatus={sourceStatus} legacyActive={mode !== null} />
+    <ProjectCreator map={map} ready={ready} open={open} mapAction={mapAction} onEditingChange={onProjectEditing} sourceStatus={sourceStatus} cadastre={cadastre} legacyActive={mode !== null} />
     {!projectEditing && <details className="tresums-legacy"><summary>Outils V0 existants</summary>
     <p role="status">{sourceStatus}</p>
     <p>DGFiP / Etalab · septembre 2026 · <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a></p>

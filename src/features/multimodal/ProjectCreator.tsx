@@ -18,7 +18,7 @@ import { groupForLayer } from "../../map";
 type Draft = { id: string; name: string; mode: "parcels" | "polygon"; parcels: Parcel[]; points: Position[] };
 const emptyCollection: FeatureCollection<Geometry> = { type: "FeatureCollection", features: [] };
 
-export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, sourceStatus, legacyActive }: { map: MapLibreMap | null; ready: boolean; open: boolean; mapAction: React.MutableRefObject<boolean>; onEditingChange: (editing: boolean) => void; sourceStatus: string; legacyActive: boolean }) {
+export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, sourceStatus, cadastre, legacyActive }: { map: MapLibreMap | null; ready: boolean; open: boolean; mapAction: React.MutableRefObject<boolean>; onEditingChange: (editing: boolean) => void; sourceStatus: string; cadastre: FeatureCollection<Parcel["geometry"], Parcel["properties"]> | null; legacyActive: boolean }) {
   const [store, setStore] = useState<ProjectStore>({ version: 1, projects: [] });
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -29,8 +29,6 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
   const [parkingPreview, setParkingPreview] = useState<{ projectId: string; height: number } | null>(null);
   const onExampleEditingChange = useCallback((editing: boolean) => setExampleEditing(editing), []);
   const onRoundaboutEditingChange = useCallback((editing: boolean) => setRoundaboutEditing(editing), []);
-  const [parcels, setParcels] = useState<Parcel[] | null>(null);
-  const [parcelStatus, setParcelStatus] = useState("Chargement du cadastre…");
   const [showCadastre, setShowCadastre] = useState(true);
   const [ortho, setOrtho] = useState(false);
   const [orthoError, setOrthoError] = useState("");
@@ -38,7 +36,7 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
   const contextOriginal = useRef<{ id: string; group: "buildings" | "water"; visibility: "visible" | "none" }[]>([]);
   const lastRaw = useRef<string | null>(null);
   const draftRef = useRef(draft); draftRef.current = draft;
-  const parcelsRef = useRef(parcels); parcelsRef.current = parcels;
+  const parcelsRef = useRef(cadastre?.features ?? null); parcelsRef.current = cadastre?.features ?? null;
   const openRef = useRef(open); openRef.current = open;
   const active = store.projects.find((project) => project.id === activeId) ?? null;
 
@@ -68,17 +66,6 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
     map.fitBounds(projectParkingBounds(active.zone), { padding: mobile ? { top: 35, bottom: Math.round(container.clientHeight * 0.45), left: 25, right: 25 } : { top: 60, bottom: 60, left: 60, right: Math.min(420, Math.round(container.clientWidth * 0.35)) }, maxZoom: 17, pitch: 60, duration: 1000 });
   };
   useEffect(() => { onEditingChange(open && (draft !== null || roundaboutEditing || exampleEditing)); return () => onEditingChange(false); }, [open, draft !== null, roundaboutEditing, exampleEditing, onEditingChange]);
-  useEffect(() => {
-    if (!draft || !open) return;
-    let cancelled = false;
-    setParcelStatus("Chargement du cadastre…");
-    fetch("/data/tresums/parcelles.json").then((response) => { if (!response.ok) throw Error(); return response.json(); }).then((data: FeatureCollection<Parcel["geometry"], Parcel["properties"]>) => {
-      if (cancelled) return;
-      if (data.type !== "FeatureCollection" || !Array.isArray(data.features)) throw Error();
-      setParcels(data.features); setParcelStatus("Cadastre chargé · septembre 2026");
-    }).catch(() => { if (!cancelled) { setParcels(null); setParcelStatus("Cadastre indisponible : utilisez le dessin libre ou réessayez plus tard."); } });
-    return () => { cancelled = true; };
-  }, [!!draft, open]);
   useEffect(() => {
     if (!map || !ready) return;
     map.addSource("tresums-project-zone", { type: "geojson", data: emptyCollection });
@@ -201,8 +188,8 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
       <h3>1. Définir la zone</h3><p>Choisissez une méthode, puis touchez la carte. La zone colorée est une proposition, pas un bornage.</p>
       <label className="project-field">Nom du projet<input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Ex. Trésums" /></label>
       <fieldset><legend>Méthode de sélection</legend><label><input type="radio" name="zone-mode" checked={draft.mode === "parcels"} onChange={() => setDraft({ ...draft, mode: "parcels" })} /> Parcelles cadastrales</label><label><input type="radio" name="zone-mode" checked={draft.mode === "polygon"} onChange={() => setDraft({ ...draft, mode: "polygon" })} /> Dessin libre</label></fieldset>
-      {draft.mode === "parcels" ? <><p role="status">{sourceStatus.startsWith("Cadastre indisponible") ? "Cadastre indisponible : utilisez le dessin libre ou réessayez plus tard." : sourceStatus.startsWith("Cadastre chargé") ? parcelStatus : sourceStatus}</p><p>Touchez une parcelle pour l’ajouter ou la retirer. {draft.parcels.length} sélectionnée(s).</p>{draft.parcels.length > 0 && <ul>{draft.parcels.map((parcel) => <li key={parcel.properties.id}>{parcel.properties.id} <button type="button" onClick={() => setDraft({ ...draft, parcels: draft.parcels.filter((item) => item.properties.id !== parcel.properties.id) })}>Retirer {parcel.properties.id}</button></li>)}</ul>}{!showCadastre && <p>Affichez le cadastre dans les couches pour sélectionner une parcelle.</p>}</> : <><p role="status">{draft.points.length} sommet(s). Placez au moins trois points ; déplacez les repères ou touchez un segment pour ajouter un sommet.</p><button type="button" disabled={!draft.points.length} onClick={() => setDraft({ ...draft, points: draft.points.slice(0, -1) })}>Retirer le dernier sommet</button></>}
-      <details className="project-layers"><summary>Couches de la carte</summary><div><label className="tresums-way-control"><input type="checkbox" checked={ortho} onChange={(event) => { setOrthoError(""); setOrtho(event.target.checked); }} /> Orthophotographie IGN</label><p>Photographie aérienne non temps réel · © IGN, <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a>. Le fond initial reste disponible en décochant.</p>{orthoError && <p role="alert">{orthoError}</p>}<label className="tresums-way-control"><input type="checkbox" checked={showCadastre} onChange={(event) => setShowCadastre(event.target.checked)} /> Cadastre · DGFiP / Etalab 2026</label><p>Le cadastre est indicatif, sans valeur de bornage. <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a>.</p><label className="tresums-way-control"><input type="checkbox" checked={contextLayers.buildings} onChange={(event) => setContextLayers({ ...contextLayers, buildings: event.target.checked })} /> Bâtiments du fond</label><label className="tresums-way-control"><input type="checkbox" checked={contextLayers.water} onChange={(event) => setContextLayers({ ...contextLayers, water: event.target.checked })} /> Eau du fond</label><p>Fond OpenFreeMap / OpenStreetMap : données évolutives, sans garantie de précision.</p><TresumsWays map={map} ready={ready} open={open && !!draft} mapAction={mapAction} /></div></details>
+      {draft.mode === "parcels" ? <><p role="status">{sourceStatus}</p><p>Touchez une parcelle pour l’ajouter ou la retirer. {draft.parcels.length} sélectionnée(s).</p>{draft.parcels.length > 0 && <ul>{draft.parcels.map((parcel) => <li key={parcel.properties.id}>{parcel.properties.id} <button type="button" onClick={() => setDraft({ ...draft, parcels: draft.parcels.filter((item) => item.properties.id !== parcel.properties.id) })}>Retirer {parcel.properties.id}</button></li>)}</ul>}{!showCadastre && <p>Affichez le cadastre dans les couches pour sélectionner une parcelle.</p>}</> : <><p role="status">{draft.points.length} sommet(s). Placez au moins trois points ; déplacez les repères ou touchez un segment pour ajouter un sommet.</p><button type="button" disabled={!draft.points.length} onClick={() => setDraft({ ...draft, points: draft.points.slice(0, -1) })}>Retirer le dernier sommet</button></>}
+      <details className="project-layers"><summary>Couches de la carte</summary><div><label className="tresums-way-control"><input type="checkbox" checked={ortho} onChange={(event) => { setOrthoError(""); setOrtho(event.target.checked); }} /> Orthophotographie IGN</label><p>Photographie aérienne non temps réel · © IGN, <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a>. Le fond initial reste disponible en décochant.</p>{orthoError && <p role="alert">{orthoError}</p>}<label className="tresums-way-control"><input type="checkbox" checked={showCadastre} onChange={(event) => setShowCadastre(event.target.checked)} /> Cadastre · DGFiP / IGN</label><p>Parcelles chargées selon la zone affichée via API Carto IGN. Le cadastre est indicatif, sans valeur de bornage. <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a>.</p><label className="tresums-way-control"><input type="checkbox" checked={contextLayers.buildings} onChange={(event) => setContextLayers({ ...contextLayers, buildings: event.target.checked })} /> Bâtiments du fond</label><label className="tresums-way-control"><input type="checkbox" checked={contextLayers.water} onChange={(event) => setContextLayers({ ...contextLayers, water: event.target.checked })} /> Eau du fond</label><p>Fond OpenFreeMap / OpenStreetMap : données évolutives, sans garantie de précision.</p><TresumsWays map={map} ready={ready} open={open && !!draft} mapAction={mapAction} /></div></details>
       <div className="project-actions"><button type="button" className="project-primary" onClick={confirm}>Confirmer la zone</button><button type="button" onClick={() => { setDraft(null); setError(""); }}>Annuler</button></div>
     </div>}
     {error && <p role="alert">{error}</p>}

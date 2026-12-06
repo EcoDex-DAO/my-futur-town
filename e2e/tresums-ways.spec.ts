@@ -14,7 +14,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "Créer un projet" }).click();
     await page.getByText("Couches de la carte").click();
     await expect(page.getByText("Voies OSM chargées", { exact: false })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Définir la zone du projet" }).getByText("Cadastre chargé", { exact: false })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Définir la zone du projet" }).getByText("Zoomez", { exact: false })).toBeVisible();
     const pedestrian = page.getByRole("checkbox", { name: "Cheminements piétons" });
     await pedestrian.check();
     await page.getByRole("button", { name: "Menu Bus" }).click();
@@ -37,6 +37,6 @@ test("absence des voies ne bloque pas le cadastre", async ({ page }) => {
   await page.getByRole("button", { name: "Créer un projet" }).click();
   await page.getByText("Couches de la carte").click();
   await expect(page.getByText("Voies indisponibles", { exact: false })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Définir la zone du projet" }).getByText("Cadastre chargé", { exact: false })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Définir la zone du projet" }).getByText("Zoomez", { exact: false })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Dessin libre" })).toBeEnabled();
 });
