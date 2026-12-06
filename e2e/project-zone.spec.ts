@@ -113,21 +113,6 @@ test("ne remplace pas un projet modifié dans un autre onglet", async ({ page })
   await expect(panel.getByText("3 sommet(s)", { exact: false })).toBeVisible();
 });
 
-test("sélection V0 distincte et suppression explicite", async ({ page }) => {
-  const old = JSON.stringify({ version: 1, parcels: ["ancien"], items: [] });
-  await page.addInitScript((raw) => localStorage.setItem("mft-tresums-v0", raw), old);
-  await page.goto("/");
-  await expect(page.getByText("Chargement de la carte d’Annecy…")).toBeHidden({ timeout: 60000 });
-  await page.getByRole("button", { name: "Menu Trésums" }).click();
-  await page.getByText("Outils V0 existants").click();
-  await expect(page.getByText("Sélection de l’ancien outil", { exact: false })).toContainText("ancien");
-  await page.getByRole("button", { name: "Créer un projet" }).click();
-  expect(await page.evaluate(() => localStorage.getItem("mft-tresums-v0"))).toBe(old);
-  await page.getByRole("button", { name: "Annuler", exact: true }).click();
-  await page.getByText("Outils V0 existants").click();
-  await page.getByRole("button", { name: "Désélectionner toutes les parcelles de l’ancien outil" }).click();
-  expect(JSON.parse((await page.evaluate(() => localStorage.getItem("mft-tresums-v0")))!).parcels).toEqual([]);
-});
 
 test("échec du fond IGN et retour au fond initial", async ({ page }) => {
   await page.route("https://data.geopf.fr/wmts?**", (route) => route.abort());

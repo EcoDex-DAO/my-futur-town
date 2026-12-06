@@ -196,21 +196,6 @@ export function TresumsEditor({ map, ready, open, mapAction }: { map: MapLibreMa
     <h2>Projet · Trésums</h2>
     <p>Cadastre et hypothèses indicatifs : ni bornage, ni étude de faisabilité.</p>
     <ProjectCreator map={map} ready={ready} open={open} mapAction={mapAction} onEditingChange={onProjectEditing} sourceStatus={sourceStatus} cadastre={cadastre} legacyActive={mode !== null} />
-    {!projectEditing && <details className="tresums-legacy"><summary>Outils V0 existants</summary>
-    <p role="status">{sourceStatus}</p>
-    <p>DGFiP / Etalab · septembre 2026 · <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0" target="_blank" rel="noreferrer">Licence Ouverte 2.0</a></p>
-    {storageError && <p role="alert">{storageError}</p>}
-    <button type="button" disabled={!loaded} onClick={() => start("parcel")}>Sélectionner les parcelles</button>
-    <p>Sélection de l’ancien outil : {doc.parcels.length ? doc.parcels.join(", ") : "aucune"}. Elle est distincte de la zone du projet et visible seulement pendant sa sélection.</p>{doc.parcels.length > 0 && <button type="button" onClick={() => save({ ...doc, parcels: [] })}>Désélectionner toutes les parcelles de l’ancien outil</button>}
-    <h3>Hypothèses de projet</h3>
-    <p>Choisissez un type puis placez les points sur la carte. Déplacez les repères pour modifier la forme. Sélectionnez une forme enregistrée puis touchez un segment pour y ajouter un sommet.</p>
-    <div className="tresums-actions">{(Object.keys(LABELS) as Kind[]).map((kind) => <button key={kind} type="button" disabled={!loaded} onClick={() => start(kind)}>{LABELS[kind]}</button>)}</div>
-    {mode && <p role="status">{mode === "parcel" ? "Touchez une parcelle pour la sélectionner ou la retirer." : `${LABELS[mode]} : ${points.length} point(s).`}</p>}
-    {mode && mode !== "parcel" && <button type="button" disabled={points.length < (mode === "parking" ? 3 : mode === "acces" ? 1 : 2)} onClick={finish}>Enregistrer la forme</button>}
-    {mode && <button type="button" onClick={() => { setMode(null); setPoints([]); }}>Terminer / annuler</button>}
-    <ul>{doc.items.map((item) => <li key={item.id}><button type="button" onClick={() => { setMode(null); setPoints([]); setSelected(item.id); }}>{item.name} · {LABELS[item.kind]}</button></li>)}</ul>
-    {current && <div><label>Nom <input value={current.name} onChange={(e) => save({ ...doc, items: doc.items.map((i) => i.id === current.id ? { ...i, name: e.target.value } : i) })} /></label><button type="button" onClick={() => { save({ ...doc, items: doc.items.filter((i) => i.id !== current.id) }); setSelected(null); }}>Supprimer</button></div>}
-    <p>Enregistré dans ce navigateur uniquement. Les sens suivent l'ordre des points placés.</p>
-    </details>}
+
   </section>;
 }

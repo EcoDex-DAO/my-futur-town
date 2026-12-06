@@ -180,10 +180,27 @@ export function ProjectCreator({ map, ready, open, mapAction, onEditingChange, s
     } catch { setError("Enregistrement impossible : vérifiez la zone et le stockage, ou une modification dans un autre onglet. Le brouillon reste affiché."); }
   };
 
+
+  const deleteProject = () => {
+    if (!active || !window.confirm(`Supprimer le projet « ${active.name} » et sa zone de la liste ? Les données associées restent conservées dans ce navigateur.`)) return;
+    try {
+      if (localStorage.getItem(PROJECT_KEY) !== lastRaw.current) throw Error("Conflit entre onglets");
+      const next: ProjectStore = { ...store, projects: store.projects.filter((project) => project.id !== active.id) };
+      const raw = JSON.stringify(next);
+      readProjects(raw);
+      localStorage.setItem(PROJECT_KEY, raw);
+      lastRaw.current = raw;
+      setStore(next);
+      setActiveId(next.projects.at(-1)?.id ?? null);
+      setParkingPreview(null);
+      setError("");
+    } catch { setError("Suppression impossible : les projets ont peut-être changé dans un autre onglet. Rechargez avant de réessayer."); }
+  };
+
   return <section className="site-project" aria-label="Projets Trésums">
     <h3>Parcours de projet</h3>
     {!draft && <><RoundaboutPanel projectId="" example blocked={legacyActive || roundaboutEditing} onEditingChange={onExampleEditingChange} /><p>1. Définissez la zone, puis 2. estimez sa capacité et 3. décrivez le trafic.</p><button type="button" className="project-primary" disabled={!loaded || !ready || legacyActive || roundaboutEditing} onClick={() => start()}>Créer un projet</button>{legacyActive && <p>Terminez ou annulez l’outil V0 en cours avant de créer un projet.</p>}
-      {store.projects.length > 0 && <><label className="project-field">Projet enregistré<select disabled={roundaboutEditing} value={activeId ?? ""} onChange={(event) => setActiveId(event.target.value)}>{store.projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label>{active && <><p>Zone confirmée · {active.zone.kind === "parcels" ? `${active.zone.parcels.length} parcelle(s)` : "polygone libre"}</p><button type="button" disabled={legacyActive || roundaboutEditing} onClick={() => start(active)}>Modifier la zone</button><SimpleParkingEstimate key={`simple-${active.id}`} projectId={active.id} zone={active.zone} onSaved={() => {}} /><RoundaboutPanel key={`roundabout-${active.id}`} projectId={active.id} projectArea={zoneArea(active.zone)} blocked={legacyActive} onEditingChange={onRoundaboutEditingChange} onShowParking={map && ready ? showParking : undefined} onParkingSaved={(height) => setParkingPreview(height === null ? null : { projectId: active.id, height })} />{parkingPreview?.projectId === active.id && <><p>Parking indicatif : {new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(parkingPreview.height)} m. Le volume couvre la zone sélectionnée ; il ne représente pas un plan ni une emprise construite validée.</p><button type="button" disabled={!map || !ready} onClick={() => showParking(parkingPreview.height)}>Voir le parking sur la carte</button><button type="button" onClick={() => setParkingPreview(null)}>Masquer le parking</button></>}</>}</>}</>}
+      {store.projects.length > 0 && <><label className="project-field">Projet enregistré<select disabled={roundaboutEditing} value={activeId ?? ""} onChange={(event) => setActiveId(event.target.value)}>{store.projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label>{active && <><button type="button" disabled={legacyActive || roundaboutEditing || exampleEditing} onClick={deleteProject}>Supprimer ce projet</button><p>Zone confirmée · {active.zone.kind === "parcels" ? `${active.zone.parcels.length} parcelle(s)` : "polygone libre"}</p><button type="button" disabled={legacyActive || roundaboutEditing} onClick={() => start(active)}>Modifier la zone</button><SimpleParkingEstimate key={`simple-${active.id}`} projectId={active.id} zone={active.zone} onSaved={() => {}} /><RoundaboutPanel key={`roundabout-${active.id}`} projectId={active.id} projectArea={zoneArea(active.zone)} blocked={legacyActive} onEditingChange={onRoundaboutEditingChange} onShowParking={map && ready ? showParking : undefined} onParkingSaved={(height) => setParkingPreview(height === null ? null : { projectId: active.id, height })} />{parkingPreview?.projectId === active.id && <><p>Parking indicatif : {new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(parkingPreview.height)} m. Le volume couvre la zone sélectionnée ; il ne représente pas un plan ni une emprise construite validée.</p><button type="button" disabled={!map || !ready} onClick={() => showParking(parkingPreview.height)}>Voir le parking sur la carte</button><button type="button" onClick={() => setParkingPreview(null)}>Masquer le parking</button></>}</>}</>}</>}
     {draft && <div className="project-step" role="region" aria-label="Définir la zone du projet">
       <h3>1. Définir la zone</h3><p>Choisissez une méthode, puis touchez la carte. La zone colorée est une proposition, pas un bornage.</p>
       <label className="project-field">Nom du projet<input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Ex. Trésums" /></label>
