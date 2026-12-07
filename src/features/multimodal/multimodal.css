@@ -43,6 +43,8 @@
 .parking-map-note { position: absolute; z-index: 2; left: 16px; top: 16px; max-width: min(360px, calc(100% - 90px)); margin: 0; padding: 8px 10px; background: #fff; color: #203c34; border: 1px solid #dbe2d9; border-radius: 6px; font-size: 12px; pointer-events: none; }
 .traffic-panel { margin: 20px 0; padding: 14px; border: 1px solid #b9cdbf; border-radius: 8px; background: #f7faf7; }
 .traffic-table-wrap { overflow-x: auto; }
+.station-service-table { min-width: 600px; border-collapse: collapse; }
+.station-service-table th, .station-service-table td { padding: 8px; text-align: left; vertical-align: top; }
 .traffic-panel table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .traffic-panel th, .traffic-panel td { padding: 6px; border-bottom: 1px solid #dbe2d9; text-align: left; }
 .traffic-panel td input { width: 72px; min-height: 36px; }
