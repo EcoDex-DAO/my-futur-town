@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+import { newRoundabout } from "../src/features/multimodal/roundabout";
+
+for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.route("https://tiles.openfreemap.org/styles/liberty", (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e5eee8" } }] } }));
+  const project = { version: 1, projects: [{ id: "p", name: "Projet de test", parking: null, flows: [], zone: { kind: "polygon", points: [[6.1304, 45.8958], [6.1306, 45.8958], [6.1306, 45.896], [6.1304, 45.896]] } }] };
+  const roundabout = newRoundabout();
+  roundabout.captureModes = { peoplePerCar: "1.7", bus: "40", bike: "20", walking: "10" };
+  await page.addInitScript(({ project, roundabout }) => { localStorage.setItem("mft-tresums-projects-v1", JSON.stringify(project)); localStorage.setItem("mft-roundabout-v1:p", JSON.stringify(roundabout)); }, { project, roundabout });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.getByText("Chargement de la carte d’Annecy…")).toBeHidden({ timeout: 90000 });
+  await page.getByRole("button", { name: "Menu Trésums" }).click();
+  await page.getByRole("region", { name: "Étape 4 : répartition du trafic" }).getByRole("button", { name: "Ouvrir la répartition du trafic" }).click();
+  const dialog = page.getByRole("dialog", { name: "Répartition du trafic" });
+  await dialog.getByRole("button", { name: "Valider et enregistrer", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "2. Définir la destination" })).toBeVisible();
+  await expect(dialog.getByText("Aucune destination placée.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Valider et enregistrer la destination" })).toBeDisabled();
+  await expect(dialog.getByLabel("Rayon de marche : 5 minutes")).toHaveValue("5");
+  await dialog.getByLabel("Rayon de marche : 5 minutes").fill("3");
+  await expect(dialog.getByText("Rayon de marche : 3 minutes")).toBeVisible();
+  await dialog.getByText("Indiquer les coordonnées au clavier").click();
+  await dialog.getByLabel("Longitude").fill("6.12157");
+  await dialog.getByLabel("Latitude").fill("45.90108");
+  await dialog.getByRole("button", { name: "Placer le repère" }).click();
+  const firstRoute = dialog.getByRole("radio", { name: /Ligne/ }).first();
+  await expect(firstRoute).toBeVisible({ timeout: 90000 });
+  await firstRoute.check();
+  await dialog.getByRole("button", { name: "Valider et enregistrer la destination" }).click();
+  await expect(dialog.getByText(/Destination et trajet enregistrés/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+  await page.getByRole("region", { name: "Étape 4 : répartition du trafic" }).getByRole("button", { name: "Ouvrir la répartition du trafic" }).click();
+  await dialog.getByRole("button", { name: "Valider et enregistrer", exact: true }).click();
+  await expect(dialog.getByText(/Destination : 45.90108, 6.12157/)).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: /Ligne/ }).first()).toBeChecked({ timeout: 90000 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-v1:p")!).captureModes.bus)).toBe("40");
+});

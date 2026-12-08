@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { directRoutes } from "./destination-routes";
+import type { SibraData } from "../bus/shared/sibra";
+import type { Schedule } from "../bus/shared/bus-simulation";
+import { readFileSync } from "node:fs";
+
+const from = { id: "a", name: "Départ", coordinates: [6, 45] as [number, number] };
+const to = { id: "b", name: "Arrivée", coordinates: [6.01, 45] as [number, number] };
+const network = { lines: [{ id: "l", shortName: "1", variants: [{ id: "v", headsign: "Centre", stops: [from, to], coordinates: [from.coordinates, to.coordinates] }] }] } as SibraData;
+const schedule = { serviceDates: { "2026-11-18": ["s"] }, trips: [{ id: "t", lineId: "l", variantId: "v", serviceId: "s", stops: [{ stopId: "a", departure: 3600, arrival: 3600 }, { stopId: "b", arrival: 4200, departure: 4200 }] }] } as unknown as Schedule;
+
+describe("profils de trajets directs", () => {
+  it("inclut attente et bus, sans inventer des départs après la dernière course", () => {
+    const result = directRoutes(network, schedule, "2026-11-18", from.coordinates, to.coordinates, 5, 5);
+    expect(result).toHaveLength(1);
+    expect(result[0].available).toBe(2);
+    expect(result[0].min).toBe(10);
+    expect(result[0].max).toBe(70);
+    expect(result[0].mean).toBe(40);
+  });
+  it("ne propose aucun trajet si les arrêts sont trop éloignés ou le jour inconnu", () => {
+    expect(directRoutes(network, schedule, "2026-11-18", [5, 45], to.coordinates, 5, 5)).toEqual([]);
+    expect(directRoutes(network, schedule, "2026-11-19", from.coordinates, to.coordinates, 5, 5)).toEqual([]);
+  });
+  it("inclut les courses après minuit du service de la veille", () => {
+    const previous = { ...schedule, serviceDates: { "2026-11-17": ["s"], "2026-11-18": [] }, trips: [{ ...schedule.trips[0], stops: [{ stopId: "a", departure: 88200, arrival: 88200, progress: 0 }, { stopId: "b", arrival: 88800, departure: 88800, progress: 1 }] }] } as Schedule;
+    const result = directRoutes(network, previous, "2026-11-18", from.coordinates, to.coordinates, 5, 5);
+    expect(result[0].available).toBe(1);
+    expect(result[0].mean).toBe(40);
+  });
+  it("trouve des courses directes Trésum–gare dans les données locales", () => {
+    const realNetwork = JSON.parse(readFileSync("public/data/sibra.json", "utf8")) as SibraData;
+    const realSchedule = JSON.parse(readFileSync("public/data/sibra-schedule.json", "utf8")) as Schedule;
+    const results = directRoutes(realNetwork, realSchedule, "2026-11-18", [6.1305, 45.8959], [6.12157, 45.90108], 5, 5);
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every((route) => route.available > 0 && route.min <= route.mean && route.mean <= route.max)).toBe(true);
+  });
+});
