@@ -31,10 +31,12 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByText("Hauteur indicative :")).toContainText("12 m");
     await dialog.getByRole("button", { name: "Enregistrer et voir le parking" }).click();
     await expect(dialog).toBeHidden();
-    await page.locator(".roundabout-entry").filter({ has: page.getByRole("button", { name: "Définir la circulation" }) }).getByRole("button", { name: "Répartition des usagers" }).click();
-    await expect(dialog.getByLabel("Personnes par voiture captée")).toHaveValue("1.7");
-    await expect(dialog.getByLabel("Part prenant le bus (%)")).toHaveValue("40");
-    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await page.getByRole("region", { name: "Étape 4 : répartition du trafic" }).getByRole("button", { name: "Ouvrir la répartition du trafic" }).click();
+    const trafficDialog = page.getByRole("dialog", { name: "Répartition du trafic" });
+    await expect(trafficDialog.getByText("Étape 1 · Répartition des usagers")).toBeVisible();
+    await expect(trafficDialog.getByLabel("Personnes par voiture captée")).toHaveValue("1.7");
+    await expect(trafficDialog.getByLabel("Part prenant le bus (%)")).toHaveValue("40");
+    await trafficDialog.getByRole("button", { name: "Fermer" }).click();
     await page.getByRole("button", { name: "Voir le parking sur la carte" }).click();
     await expect(page.locator(".maplibregl-canvas").first()).toBeVisible();
     await page.waitForTimeout(1200);

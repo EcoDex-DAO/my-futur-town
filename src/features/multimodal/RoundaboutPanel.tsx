@@ -49,13 +49,17 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowPar
     setStep(step + 1); setError("");
   };
   const profilesValid = model.branches.every((b) => incomingProfileStatus(b.incomingProfile) !== "invalid");
-  return <section className="roundabout-entry" aria-label="Étape 3 : circulation autour du projet">
+  return <><section className="roundabout-entry" aria-label="Étape 3 : circulation autour du projet">
     {example ? <><h3>Exemple Trésum + Providence</h3><p>Brouillon indépendant, sans zone définie. Les volumes et répartitions sont inconnus. Il ne consulte ni ne remplace votre projet enregistré.</p></> : <><h3>3. Circulation autour du projet</h3><p>Étudiez les entrées et les destinations avec un rond-point fictif commun aux deux giratoires proches.</p></>}
     <button type="button" disabled={blocked} onClick={() => open()}>{example ? "Ouvrir l’exemple" : "Définir la circulation"}</button>
-    <button type="button" disabled={blocked} onClick={() => open(6)}>Répartition des usagers</button>
+  </section>
+  <section className="roundabout-entry" aria-label={example ? "Répartition du trafic de l’exemple" : "Étape 4 : répartition du trafic"}>
+    <h3>{example ? "Répartition du trafic de l’exemple" : "4. Répartition du trafic"}</h3>
+    <button type="button" disabled={blocked} onClick={() => open(6)}>Ouvrir la répartition du trafic</button>
+  </section>
     {!opened && error && <p role="alert">{error}</p>}
     {opened && <dialog ref={dialog} className="roundabout-dialog" aria-labelledby="roundabout-title" onCancel={(event) => { event.preventDefault(); close(); }}>
-      <header className="roundabout-header"><div><h2 id="roundabout-title">Circulation autour du projet</h2><p>{step === 6 ? "Répartition du trafic · Répartition des usagers" : `Parking · Étape ${step} sur 5`}</p></div><button type="button" onClick={close}>Fermer</button></header>
+      <header className="roundabout-header"><div><h2 id="roundabout-title">{step === 6 ? "Répartition du trafic" : "Circulation autour du projet"}</h2><p>{step === 6 ? "Étape 1 · Répartition des usagers" : `Parking · Étape ${step} sur 5`}</p></div><button type="button" onClick={close}>Fermer</button></header>
       <div className="roundabout-body">
         <p>Les deux giratoires sont représentés par un seul point fictif. Les branches sont des directions d’étude, pas des tracés vérifiés ni des comptages.</p>
         {step === 1 && <><h3>1. Branches et véhicules entrants</h3><p>Ajoutez ou renommez les branches. Laissez vide une donnée inconnue ; zéro signifie aucun véhicule.</p>
@@ -93,5 +97,5 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowPar
       </div>
       <footer className="roundabout-footer">{step > 1 && step < 6 && <button type="button" onClick={() => { setStep(step - 1); setError(""); }}>Retour</button>}{(step === 1 || step === 3) && <button type="button" onClick={next}>Valider et continuer</button>}{step === 2 && <button type="button" disabled={!profilesValid} onClick={next}>Valider et continuer</button>}{step === 4 && <button type="button" onClick={next}>Valider et continuer</button>}{step === 6 && <button type="button" disabled={!!modeResult.error} onClick={save}>Valider et enregistrer</button>}{step === 5 && onShowParking && <button type="button" disabled={sizingResult.height === null || sizingResult.height <= 0 || !!sizingResult.error} onClick={() => { if (!save()) return; onShowParking(sizingResult.height!); dialog.current?.close(); setOpened(false); setDirty(false); setError(""); }}>Enregistrer et voir le parking</button>}<button type="button" disabled={!dirty && (!example || hasSaved)} onClick={save}>{example ? "Enregistrer le brouillon d’exemple" : "Enregistrer le brouillon"}</button>{step === 2 && !profilesValid && <span>Vérifiez les valeurs des profils entrants et leur total.</span>}{example && <span>Zone inconnue · stockage distinct de vos projets.</span>}</footer>
     </dialog>}
-  </section>;
+  </>;
 }
