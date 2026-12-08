@@ -28,7 +28,7 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByText(/Total : 113 % — invalide/)).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Copier", exact: true })).toBeDisabled();
     await dialog.getByLabel("Profil entrant 00–02 h (%)").fill("1");
-    await dialog.getByLabel("Provenance du profil entrant").fill("Hypothèse de test");
+    await expect(dialog.getByLabel("Provenance du profil entrant")).toHaveCount(0);
     await dialog.getByRole("button", { name: "Copier", exact: true }).click();
     await dialog.getByLabel("Branche entrante").selectOption("annecy");
     await dialog.getByRole("button", { name: "Utiliser le profil historique de semaine" }).click();
@@ -39,7 +39,6 @@ for (const width of [1440, 390]) {
     page.once("dialog", (confirmation) => confirmation.accept());
     await dialog.getByRole("button", { name: "Coller", exact: true }).click();
     await expect(dialog.getByLabel("Profil entrant 00–02 h (%)")).toHaveValue("1");
-    await expect(dialog.getByLabel("Provenance du profil entrant")).toHaveValue("Hypothèse de test");
     await dialog.getByLabel("Branche entrante").selectOption("peripherie");
     await dialog.getByLabel("Profil entrant 00–02 h (%)").fill("12");
     await dialog.getByRole("button", { name: "Copier", exact: true }).click();
@@ -87,7 +86,10 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByText(/Places cibles ordinaires/)).toContainText("3");
     await expect(dialog.getByText(/Places cibles ordinaires/)).toContainText("1");
     await expect(dialog.getByText(/Rampe droite, si plusieurs niveaux/)).toContainText("70 m²");
-    await dialog.getByRole("button", { name: "Valider et continuer" }).click();
+    await expect(dialog.getByText("Parking · Étape 5 sur 5")).toBeVisible();
+    await dialog.getByRole("button", { name: "Enregistrer le brouillon d’exemple" }).click();
+    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await page.locator(".roundabout-entry").filter({ has: page.getByRole("button", { name: "Ouvrir l’exemple" }) }).getByRole("button", { name: "Répartition des usagers" }).click();
     await dialog.getByLabel("Personnes par voiture captée").fill("1.6");
     await dialog.getByLabel("Part prenant le bus (%)").fill("50");
     await dialog.getByLabel("Part prenant le vélo (%)").fill("20");
@@ -95,11 +97,8 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByText("Personnes estimées :")).toContainText("12,8 personnes/jour");
     await expect(dialog.getByText("Autres ou non attribuées :")).toContainText("2,56 personnes/jour");
     await dialog.getByRole("button", { name: "Valider et enregistrer" }).click();
-    await dialog.getByRole("button", { name: "Retour" }).click();
-    await dialog.getByRole("button", { name: "Retour" }).click();
-    await dialog.getByRole("button", { name: "Retour" }).click();
-    await dialog.getByRole("button", { name: "Retour" }).click();
-    await dialog.getByRole("button", { name: "Retour" }).click();
+    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await page.getByRole("button", { name: "Ouvrir l’exemple" }).click();
     await dialog.getByRole("group", { name: "Branche 1" }).getByLabel("Véhicules entrants par jour").fill("75");
     await dialog.getByRole("button", { name: "Enregistrer le brouillon d’exemple" }).click();
     await expect(dialog.getByText("Brouillon d’exemple enregistré dans ce navigateur.")).toBeVisible();
@@ -122,6 +121,7 @@ for (const width of [1440, 390]) {
       const old = JSON.parse(localStorage.getItem("mft-roundabout-example-v1")!);
       delete old.parkingSizing; delete old.captureModes;
       old.branches.forEach((branch: { outgoingCapture?: unknown; incomingProfile?: unknown }) => { delete branch.outgoingCapture; delete branch.incomingProfile; });
+      old.branches[0].incomingProfile = { shares: ["8", ...Array(11).fill("")], source: "provenance locale conservée" };
       old.branches[0].capture = { rate: "7", source: "ancien taux entrant" };
       old.branches[0].users.travail = "42";
       old.branches[0].movementProfiles = { annecy: { shares: ["1", ...Array(11).fill("")], source: "ancien profil" } };
@@ -147,9 +147,9 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByText("Giratoire enregistré dans ce navigateur.")).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("mft-roundabout-v1:p"))).toContain('"volume":"100"');
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-v1:p")!).parkingSizing)).toBeUndefined();
-    expect(await page.evaluate(() => { const b = JSON.parse(localStorage.getItem("mft-roundabout-v1:p")!).branches[0]; return [b.capture, b.users.travail, b.movementProfiles.annecy.source, b.outgoingCapture, b.incomingProfile]; })).toEqual([{ rate: "7", source: "ancien taux entrant" }, "42", "ancien profil", undefined, undefined]);
+    expect(await page.evaluate(() => { const b = JSON.parse(localStorage.getItem("mft-roundabout-v1:p")!).branches[0]; return [b.capture, b.users.travail, b.movementProfiles.annecy.source, b.outgoingCapture, b.incomingProfile]; })).toEqual([{ rate: "7", source: "ancien taux entrant" }, "42", "ancien profil", undefined, { shares: ["8", ...Array(11).fill("")], source: "provenance locale conservée" }]);
     for (let step = 0; step < 1; step++) await dialog.getByRole("button", { name: "Valider et continuer" }).click();
-    await expect(dialog.getByLabel("Profil entrant 00–02 h (%)")).toHaveValue("");
+    await expect(dialog.getByLabel("Profil entrant 00–02 h (%)")).toHaveValue("8");
     await expect(dialog.getByText("Profils précédents par mouvement (conservés)")).toHaveCount(0);
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();
     await dialog.getByRole("button", { name: "Valider et continuer" }).click();

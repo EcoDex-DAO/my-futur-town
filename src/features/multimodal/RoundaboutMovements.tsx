@@ -20,7 +20,6 @@ export function IncomingProfileEditor({ branch, updateBranch }: Pick<Props, "upd
       {profile.shares.map((value, index) => { const interval = `${String(index * 2).padStart(2, "0")}–${String(index * 2 + 2).padStart(2, "0")} h`; const number = value.trim() ? Number(value) : 0; return <tr key={interval}><th scope="row">{interval}</th><td><input aria-label={"Profil entrant " + interval + " (%)"} type="number" min="0" max="100" step="any" placeholder="0" value={value} onChange={(event) => { const shares = [...profile.shares]; shares[index] = event.target.value; update({ ...profile, shares }); }} /></td><td>{volume === null || !Number.isFinite(number) || number < 0 || number > 100 ? "Inconnu" : fmt(volume * number / 100)}</td></tr>; })}
     </tbody></table></div>
     <p>Total : {Number.isFinite(total) ? fmt(total) + " %" : "invalide"} — {incomingProfileStatus(profile) === "valid" ? "cohérent" : incomingProfileStatus(profile) === "invalid" ? "invalide : vérifiez les valeurs et le total" : "incomplet"}.</p>
-    <label className="project-field">Provenance du profil entrant<input value={profile.source} placeholder="Hypothèse à préciser" onChange={(event) => update({ ...profile, source: event.target.value })} /></label>
   </>;
 }
 
