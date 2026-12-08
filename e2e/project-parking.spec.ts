@@ -9,6 +9,7 @@ for (const width of [1440, 390]) {
     const project = { version: 1, projects: [{ id: "p", name: "Projet de test", parking: null, flows: [], zone: { kind: "polygon", points: [[6.13, 45.89], [6.131, 45.89], [6.131, 45.891], [6.13, 45.891]] } }] };
     const roundabout = newRoundabout();
     roundabout.branches.forEach((b) => { b.volume = "100"; b.movements = Object.fromEntries(roundabout.branches.filter((other) => other.id !== b.id).map((other) => [other.id, "50"])); b.outgoingCapture = { rate: "10", source: "hypothèse" }; });
+    roundabout.captureModes = { peoplePerCar: "1.7", bus: "40", bike: "20", walking: "10" };
     roundabout.parkingSizing = { coefficient: "0.5", areaPerLevel: "100", areaPerSpace: "25", levelHeight: "3" };
     await page.addInitScript(({ project, roundabout }) => { localStorage.setItem("mft-tresums-projects-v1", JSON.stringify(project)); localStorage.setItem("mft-roundabout-v1:p", JSON.stringify(roundabout)); }, { project, roundabout });
     await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -18,6 +19,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "Définir la circulation" }).click();
     const dialog = page.getByRole("dialog", { name: "Circulation autour du projet" });
     for (let step = 0; step < 4; step++) await dialog.getByRole("button", { name: "Valider et continuer" }).click();
+    await expect(dialog.getByText("Parking · Étape 5 sur 5")).toBeVisible();
     await expect(dialog.getByText("Hauteur indicative :")).toContainText("12 m");
     await expect(dialog.getByText(/conserve son ancien calcul/)).toBeVisible();
     await dialog.getByRole("button", { name: "Ajouter les rampes et places adaptées au calcul" }).click();
@@ -29,6 +31,10 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByText("Hauteur indicative :")).toContainText("12 m");
     await dialog.getByRole("button", { name: "Enregistrer et voir le parking" }).click();
     await expect(dialog).toBeHidden();
+    await page.locator(".roundabout-entry").filter({ has: page.getByRole("button", { name: "Définir la circulation" }) }).getByRole("button", { name: "Répartition des usagers" }).click();
+    await expect(dialog.getByLabel("Personnes par voiture captée")).toHaveValue("1.7");
+    await expect(dialog.getByLabel("Part prenant le bus (%)")).toHaveValue("40");
+    await dialog.getByRole("button", { name: "Fermer" }).click();
     await page.getByRole("button", { name: "Voir le parking sur la carte" }).click();
     await expect(page.locator(".maplibregl-canvas").first()).toBeVisible();
     await page.waitForTimeout(1200);
