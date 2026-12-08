@@ -5,13 +5,15 @@ import { ROUNDABOUT_EXAMPLE_KEY, newBranch, newRoundabout, movementStatus, movem
 import { IncomingProfileEditor, MovementEditor } from "./RoundaboutMovements";
 import { DestinationPanel } from "./DestinationPanel";
 import type { ProjectZone } from "./project-zone";
+import type { Map as MapLibreMap } from "maplibre-gl";
 
 const numeric = (value: string) => value.trim() === "" || Number.isFinite(Number(value)) && Number(value) >= 0;
 
-export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowParking, onParkingSaved, example = false, projectArea = null, projectZone = null }: { projectId: string; blocked: boolean; onEditingChange: (editing: boolean) => void; onShowParking?: (height: number) => void; onParkingSaved?: (height: number | null) => void; example?: boolean; projectArea?: number | null; projectZone?: ProjectZone | null }) {
+export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowParking, onParkingSaved, example = false, projectArea = null, projectZone = null, map = null }: { projectId: string; blocked: boolean; onEditingChange: (editing: boolean) => void; onShowParking?: (height: number) => void; onParkingSaved?: (height: number | null) => void; example?: boolean; projectArea?: number | null; projectZone?: ProjectZone | null; map?: MapLibreMap | null }) {
   const [opened, setOpened] = useState(false);
   const [model, setModel] = useState<Roundabout>(newRoundabout);
   const [step, setStep] = useState(1);
+  const [destinationSummary, setDestinationSummary] = useState("");
   const [branchId, setBranchId] = useState("sevrier");
   const [dirty, setDirty] = useState(false);
   const [hasSaved, setHasSaved] = useState(false);
@@ -26,9 +28,9 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowPar
   const sizingResult = calculateCaptureSizing({ ...model, parkingSizing: sizing });
   const modes = model.captureModes ?? { peoplePerCar: "", bus: "", bike: "", walking: "" };
   const modeResult = calculateCaptureModes(model);
-  useEffect(() => { onEditingChange(opened && dirty); return () => onEditingChange(false); }, [opened, dirty, onEditingChange]);
+  useEffect(() => { onEditingChange(opened && (dirty || step === 7)); return () => onEditingChange(false); }, [opened, dirty, step, onEditingChange]);
   useEffect(() => { if (!dirty) return; const listener = (event: BeforeUnloadEvent) => event.preventDefault(); window.addEventListener("beforeunload", listener); return () => window.removeEventListener("beforeunload", listener); }, [dirty]);
-  useEffect(() => { if (opened && dialog.current && !dialog.current.open) dialog.current.showModal(); }, [opened]);
+  useEffect(() => { const element = dialog.current; if (!opened || !element) return; if (element.open) element.close(); if (step === 7) element.show(); else element.showModal(); }, [opened, step]);
   const open = (initialStep = 1) => {
     try { const raw = localStorage.getItem(key); const value = readRoundabout(raw); snapshot.current = raw; setHasSaved(raw !== null); setModel(value); setBranchId(value.branches[0].id); setStep(initialStep); setError(""); setProfileClipboard(null); setProfileMessage(""); setDirty(false); setOpened(true); }
     catch { setError("Lecture impossible : les données existantes sont conservées."); }
@@ -60,8 +62,8 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowPar
     <button type="button" disabled={blocked} onClick={() => open(6)}>Ouvrir la répartition du trafic</button>
   </section>
     {!opened && error && <p role="alert">{error}</p>}
-    {opened && <dialog ref={dialog} className="roundabout-dialog" aria-labelledby="roundabout-title" onCancel={(event) => { event.preventDefault(); close(); }}>
-      <header className="roundabout-header"><div><h2 id="roundabout-title">{step >= 6 ? "Répartition du trafic" : "Circulation autour du projet"}</h2><p>{step === 6 ? "Étape 1 · Répartition des usagers" : step === 7 ? "Étape 2 · Destination" : `Parking · Étape ${step} sur 5`}</p></div><button type="button" onClick={close}>Fermer</button></header>
+    {opened && <dialog ref={dialog} className={`roundabout-dialog${step === 7 ? " destination-compact" : ""}`} aria-labelledby="roundabout-title" onCancel={(event) => { event.preventDefault(); close(); }}>
+      <header className="roundabout-header"><div><h2 id="roundabout-title">{step >= 6 ? "Répartition du trafic" : "Circulation autour du projet"}</h2><p>{step === 6 ? "Étape 1 · Répartition des usagers" : step === 7 ? "Étape 2 · Destination" : step === 8 ? "Parcours de répartition" : `Parking · Étape ${step} sur 5`}</p></div><button type="button" onClick={close}>Fermer</button></header>
       <div className="roundabout-body">
         {step < 6 && <p>Les deux giratoires sont représentés par un seul point fictif. Les branches sont des directions d’étude, pas des tracés vérifiés ni des comptages.</p>}
         {step === 1 && <><h3>1. Branches et véhicules entrants</h3><p>Ajoutez ou renommez les branches. Laissez vide une donnée inconnue ; zéro signifie aucun véhicule.</p>
@@ -95,10 +97,11 @@ export function RoundaboutPanel({ projectId, blocked, onEditingChange, onShowPar
           {modeResult.error && <p role="alert">{modeResult.error}</p>}
           {([ ["people", "Personnes estimées"], ["bus", "Bus"], ["bike", "Vélo"], ["walking", "Marche"], ["remaining", "Autres ou non attribuées"] ] as const).map(([key, label]) => <p key={key}>{label} : <strong>{modeResult[key] === null ? "inconnu" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(modeResult[key]!)} personnes/jour`}</strong></p>)}
           <p>Les parts connues ne peuvent pas dépasser 100 %. Le solde correspond aux personnes non attribuées aux modes indiqués.</p></>}
-        {step === 7 && projectZone && <DestinationPanel projectId={projectId} zone={projectZone} busDemand={modeResult.bus} />}
+        {step === 7 && projectZone && <DestinationPanel projectId={projectId} zone={projectZone} busDemand={modeResult.bus} map={map} onValidated={(summary) => { setDestinationSummary(summary); setStep(8); setError(""); }} />}
+        {step === 8 && <section aria-label="Parcours de répartition"><h3>Destination enregistrée</h3><p>{destinationSummary}</p><p>L’étape 3 n’est pas encore disponible.</p><button type="button" onClick={() => setStep(7)}>Modifier la destination</button><button type="button" disabled>Étape 3 · Arrêts et lignes</button></section>}
         {error && <p role={error.includes("enregistré dans ce navigateur") ? "status" : "alert"}>{error}</p>}
       </div>
-      <footer className="roundabout-footer">{step > 1 && step < 6 && <button type="button" onClick={() => { setStep(step - 1); setError(""); }}>Retour</button>}{step === 7 && <button type="button" onClick={() => { setStep(6); setError(""); }}>Retour à la répartition</button>}{(step === 1 || step === 3) && <button type="button" onClick={next}>Valider et continuer</button>}{step === 2 && <button type="button" disabled={!profilesValid} onClick={next}>Valider et continuer</button>}{step === 4 && <button type="button" onClick={next}>Valider et continuer</button>}{step === 6 && <button type="button" disabled={!!modeResult.error} onClick={() => { if (save() && projectZone) { setStep(7); setError(""); } }}>Valider et enregistrer</button>}{step === 5 && onShowParking && <button type="button" disabled={sizingResult.height === null || sizingResult.height <= 0 || !!sizingResult.error} onClick={() => { if (!save()) return; onShowParking(sizingResult.height!); dialog.current?.close(); setOpened(false); setDirty(false); setError(""); }}>Enregistrer et voir le parking</button>}{step !== 7 && <button type="button" disabled={!dirty && (!example || hasSaved)} onClick={save}>{example ? "Enregistrer le brouillon d’exemple" : "Enregistrer le brouillon"}</button>}{step === 2 && !profilesValid && <span>Vérifiez les valeurs des profils entrants et leur total.</span>}{example && <span>Zone inconnue · stockage distinct de vos projets.</span>}</footer>
+      <footer className="roundabout-footer">{step > 1 && step < 6 && <button type="button" onClick={() => { setStep(step - 1); setError(""); }}>Retour</button>}{step === 7 && <button type="button" onClick={() => { setStep(6); setError(""); }}>Retour à la répartition</button>}{(step === 1 || step === 3) && <button type="button" onClick={next}>Valider et continuer</button>}{step === 2 && <button type="button" disabled={!profilesValid} onClick={next}>Valider et continuer</button>}{step === 4 && <button type="button" onClick={next}>Valider et continuer</button>}{step === 6 && <button type="button" disabled={!!modeResult.error || (!!projectZone && !map)} onClick={() => { if (save() && projectZone) { setStep(7); setError(""); } }}>Valider et enregistrer</button>}{step === 5 && onShowParking && <button type="button" disabled={sizingResult.height === null || sizingResult.height <= 0 || !!sizingResult.error} onClick={() => { if (!save()) return; onShowParking(sizingResult.height!); dialog.current?.close(); setOpened(false); setDirty(false); setError(""); }}>Enregistrer et voir le parking</button>}{step < 7 && <button type="button" disabled={!dirty && (!example || hasSaved)} onClick={save}>{example ? "Enregistrer le brouillon d’exemple" : "Enregistrer le brouillon"}</button>}{step === 2 && !profilesValid && <span>Vérifiez les valeurs des profils entrants et leur total.</span>}{example && <span>Zone inconnue · stockage distinct de vos projets.</span>}</footer>
     </dialog>}
   </>;
 }

@@ -8,9 +8,9 @@
 
 ## Parcours et vérifications
 
-1. Une personne place sur la carte un repère de destination pour son projet de parking. Le système affiche les arrêts accessibles dans un rayon de marche réglable de 2 à 5 minutes et propose jusqu’à trois trajets directs sur les lignes de bus existantes, sans correspondance.
+1. Après validation de la répartition des usagers, le panneau devient compact et la personne place un repère sur la carte principale. Le système affiche les arrêts accessibles dans un rayon de marche réglable de 2 à 5 minutes et propose jusqu’à trois trajets directs sur les lignes de bus existantes, sans correspondance.
 2. Les propositions sont classées par durée et comprennent la marche entre le parking, les arrêts et la destination. Elles présentent une durée moyenne ainsi que les durées minimale et maximale estimées pour un échantillon d’un départ simulé par heure sur un jour de semaine standard.
-3. La personne choisit un trajet, le valide et passe à l’étape suivante. Une seule destination et un seul trajet validé sont prévus à la fois pour le premier projet.
+3. La personne choisit un trajet et le valide. Le menu retrouve sa taille et présente l’étape suivante, qui reste indisponible tant qu’elle n’est pas réalisée. Une seule destination et un seul trajet validé sont prévus à la fois pour le premier projet.
 4. Après sauvegarde et reprise, le choix reste associé au projet. Les projets et parts modales préexistants sont conservés.
 
 ## Cas incomplets

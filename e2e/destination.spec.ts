@@ -15,8 +15,12 @@ for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, as
   const dialog = page.getByRole("dialog", { name: "Répartition du trafic" });
   await dialog.getByRole("button", { name: "Valider et enregistrer", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "2. Définir la destination" })).toBeVisible();
+  await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
+  await expect(dialog).toHaveClass(/destination-compact/);
   await expect(dialog.getByText("Aucune destination placée.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Valider et enregistrer la destination" })).toBeDisabled();
+  await page.locator(".maplibregl-canvas").click({ position: { x: Math.round(width * 0.25), y: 120 } });
+  await expect(dialog.getByText(/^Destination :/)).toBeVisible();
   await expect(dialog.getByLabel("Rayon de marche : 5 minutes")).toHaveValue("5");
   await dialog.getByLabel("Rayon de marche : 5 minutes").fill("3");
   await expect(dialog.getByText("Rayon de marche : 3 minutes")).toBeVisible();
@@ -28,7 +32,9 @@ for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, as
   await expect(firstRoute).toBeVisible({ timeout: 90000 });
   await firstRoute.check();
   await dialog.getByRole("button", { name: "Valider et enregistrer la destination" }).click();
-  await expect(dialog.getByText(/Destination et trajet enregistrés/)).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Destination enregistrée" })).toBeVisible();
+  await expect(dialog).not.toHaveClass(/destination-compact/);
+  await expect(dialog.getByRole("button", { name: /Étape 3/ })).toBeDisabled();
   await dialog.getByRole("button", { name: "Fermer" }).click();
   await page.getByRole("region", { name: "Étape 4 : répartition du trafic" }).getByRole("button", { name: "Ouvrir la répartition du trafic" }).click();
   await dialog.getByRole("button", { name: "Valider et enregistrer", exact: true }).click();
