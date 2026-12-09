@@ -31,6 +31,11 @@ for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, as
   const firstRoute = dialog.getByRole("radio", { name: /Ligne/ }).first();
   await expect(firstRoute).toBeVisible({ timeout: 90000 });
   await firstRoute.check();
+  await dialog.getByText("Voir les temps heure par heure").first().click();
+  await expect(dialog.getByRole("columnheader", { name: "Départ simulé" })).toBeVisible();
+  await expect(dialog.getByRole("rowheader", { name: "23 h" })).toBeVisible();
+  await dialog.getByText("Étudier le retour séparément").click();
+  await expect(dialog.getByText(/Destination vers parking, calculé indépendamment/)).toBeVisible();
   await dialog.getByRole("button", { name: "Valider et enregistrer la destination" }).click();
   await expect(dialog.getByRole("heading", { name: "Destination enregistrée" })).toBeVisible();
   await expect(dialog).not.toHaveClass(/destination-compact/);

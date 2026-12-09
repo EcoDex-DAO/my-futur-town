@@ -2,7 +2,7 @@ import type { Schedule } from "../bus/shared/bus-simulation";
 import type { SibraData, SibraStop } from "../bus/shared/sibra";
 
 export type Coordinate = [number, number];
-export type DirectRoute = { id: string; line: string; headsign: string; from: SibraStop; to: SibraStop; mean: number; min: number; max: number; available: number; samples: number[]; geometry: Coordinate[] };
+export type DirectRoute = { id: string; line: string; headsign: string; from: SibraStop; to: SibraStop; mean: number; min: number; max: number; available: number; samples: (number | null)[]; walkInMeters: number; walkOutMeters: number; geometry: Coordinate[] };
 
 export function distanceMeters(a: Coordinate, b: Coordinate): number {
   const rad = Math.PI / 180;
@@ -40,14 +40,15 @@ export function directRoutes(network: SibraData, schedule: Schedule, date: strin
             }
           }
         }
-        const samples: number[] = [];
+        const samples: (number | null)[] = [];
         for (let hour = 0; hour < 24; hour++) {
           const start = hour * 3600;
           const best = journeys.filter((journey) => journey.departure >= start + walkIn && journey.departure < 86400).reduce((min, journey) => Math.min(min, journey.arrival + walkOut - start), Infinity);
-          if (Number.isFinite(best)) samples.push(best / 60);
+          samples.push(Number.isFinite(best) ? best / 60 : null);
         }
-        if (!samples.length) continue;
-        routes.push({ id: `${line.id}|${variant.id}|${i}|${j}`, line: line.shortName, headsign: variant.headsign, from, to, mean: samples.reduce((a, b) => a + b, 0) / samples.length, min: Math.min(...samples), max: Math.max(...samples), available: samples.length, samples, geometry: variant.coordinates });
+        const available = samples.filter((sample): sample is number => sample !== null);
+        if (!available.length) continue;
+        routes.push({ id: `${line.id}|${variant.id}|${i}|${j}`, line: line.shortName, headsign: variant.headsign, from, to, mean: available.reduce((a, b) => a + b, 0) / available.length, min: Math.min(...available), max: Math.max(...available), available: available.length, samples, walkInMeters: distanceMeters(origin, from.coordinates), walkOutMeters: distanceMeters(to.coordinates, destination), geometry: variant.coordinates });
       }
     }
   }

@@ -6,11 +6,18 @@ import { parseSchedule, type Schedule } from "../bus/shared/bus-simulation";
 import { parseSibraData, type SibraData } from "../bus/shared/sibra";
 import { projectParkingBounds } from "./project-parking-map";
 import type { ProjectZone } from "./project-zone";
-import { directRoutes, distanceMeters, type Coordinate } from "./destination-routes";
+import { directRoutes, distanceMeters, type Coordinate, type DirectRoute } from "./destination-routes";
 
-type Saved = { destination: Coordinate; radius: number; speed: number; date: string; selectedId: string };
+type Saved = { destination: Coordinate; radius: number; speed: number; date: string; selectedId: string; returnId?: string };
 const validPoint = (value: unknown): value is Coordinate => Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === "number" && Number.isFinite(n)) && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90;
 const display = (value: number) => `${Math.round(value)} min`;
+
+function RouteProfile({ route }: { route: DirectRoute }) {
+  return <details><summary>Voir les temps heure par heure</summary>
+    <p>Marche à vol d’oiseau : {Math.round(route.walkInMeters)} m jusqu’à l’arrêt, puis {Math.round(route.walkOutMeters)} m après le bus.</p>
+    <table><thead><tr><th scope="col">Départ simulé</th><th scope="col">Temps total estimé</th></tr></thead><tbody>{route.samples.map((sample, hour) => <tr key={hour}><th scope="row">{hour} h</th><td>{sample === null ? "Aucune course trouvée" : display(sample)}</td></tr>)}</tbody></table>
+  </details>;
+}
 
 export function DestinationPanel({ projectId, zone, busDemand, map, onValidated }: { projectId: string; zone: ProjectZone; busDemand: number | null; map: maplibregl.Map | null; onValidated: (summary: string) => void }) {
   const [network, setNetwork] = useState<SibraData | null>(null);
@@ -22,6 +29,7 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
   const [speed, setSpeed] = useState(5);
   const [date, setDate] = useState("");
   const [selectedId, setSelectedId] = useState("");
+  const [returnId, setReturnId] = useState("");
   const [message, setMessage] = useState("");
   const [loaded, setLoaded] = useState(false);
   const marker = useRef<maplibregl.Marker | null>(null);
@@ -35,7 +43,8 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
       if (raw !== null) {
         const saved = JSON.parse(raw) as Saved;
         if (!validPoint(saved.destination) || !Number.isFinite(saved.radius) || saved.radius < 2 || saved.radius > 5 || !Number.isFinite(saved.speed) || saved.speed <= 0 || typeof saved.date !== "string" || typeof saved.selectedId !== "string") throw Error();
-        setDestination(saved.destination); setLongitude(String(saved.destination[0])); setLatitude(String(saved.destination[1])); setRadius(saved.radius); setSpeed(saved.speed); setDate(saved.date); setSelectedId(saved.selectedId);
+        if (saved.returnId !== undefined && typeof saved.returnId !== "string") throw Error();
+        setDestination(saved.destination); setLongitude(String(saved.destination[0])); setLatitude(String(saved.destination[1])); setRadius(saved.radius); setSpeed(saved.speed); setDate(saved.date); setSelectedId(saved.selectedId); setReturnId(saved.returnId ?? "");
       }
       setLoaded(true);
     } catch { setMessage("Données enregistrées illisibles : elles sont conservées et l’enregistrement est désactivé."); }
@@ -50,7 +59,7 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
   useEffect(() => {
     if (!map) return;
     const parking = new maplibregl.Marker({ color: "#1c7662" }).setLngLat(origin).setPopup(new maplibregl.Popup().setText("Centre indicatif du projet de parking")).addTo(map);
-    const click = (event: maplibregl.MapMouseEvent) => { setDestination([event.lngLat.lng, event.lngLat.lat]); setLongitude(String(event.lngLat.lng)); setLatitude(String(event.lngLat.lat)); setSelectedId(""); setMessage(""); };
+    const click = (event: maplibregl.MapMouseEvent) => { setDestination([event.lngLat.lng, event.lngLat.lat]); setLongitude(String(event.lngLat.lng)); setLatitude(String(event.lngLat.lat)); setSelectedId(""); setReturnId(""); setMessage(""); };
     map.on("click", click);
     map.easeTo({ center: origin, zoom: Math.max(map.getZoom(), 14), duration: 500 });
     return () => { map.off("click", click); parking.remove(); marker.current?.remove(); marker.current = null; };
@@ -61,6 +70,7 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
     marker.current = destination ? new maplibregl.Marker({ color: "#b13f28" }).setLngLat(destination).addTo(map) : null;
   }, [map, destination]);
   const routes = useMemo(() => network && schedule && destination && date ? directRoutes(network, schedule, date, origin, destination, radius, speed) : [], [network, schedule, destination, date, origin[0], origin[1], radius, speed]);
+  const returnRoutes = useMemo(() => network && schedule && destination && date ? directRoutes(network, schedule, date, destination, origin, radius, speed) : [], [network, schedule, destination, date, origin[0], origin[1], radius, speed]);
   const stops = useMemo(() => network ? [...new Map(network.lines.flatMap((line) => line.variants.flatMap((variant) => variant.stops)).map((stop) => [stop.id, stop])).values()].filter((stop) => distanceMeters(origin, stop.coordinates) <= radius * speed * 1000 / 60) : [], [network, origin[0], origin[1], radius, speed]);
   useEffect(() => {
     if (!map) return;
@@ -68,6 +78,7 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
     return () => { markers.forEach((item) => item.remove()); };
   }, [map, stops]);
   const selected = routes.find((route) => route.id === selectedId);
+  const selectedReturn = returnRoutes.find((route) => route.id === returnId);
   useEffect(() => {
     if (!map) return;
     const draw = () => {
@@ -85,9 +96,10 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
   }, [map, selected]);
   const save = () => {
     if (!loaded || !destination || !selected || !date) { setMessage("Placez une destination et choisissez un trajet disponible avant de valider."); return; }
+    if (returnId && !selectedReturn) { setMessage("Le retour enregistré n’est plus disponible. Choisissez un autre retour ou retirez ce choix avant d’enregistrer."); return; }
     try {
       if (localStorage.getItem(key) !== rawAtLoad.current) { setMessage("Ce choix a changé dans un autre onglet. Rechargez avant d’enregistrer : aucune donnée n’a été écrasée."); return; }
-      const raw = JSON.stringify({ destination, radius, speed, date, selectedId }); localStorage.setItem(key, raw); rawAtLoad.current = raw; onValidated(`Ligne ${selected.line} : ${selected.from.name} → ${selected.to.name}`);
+      const raw = JSON.stringify({ destination, radius, speed, date, selectedId, returnId: selectedReturn?.id ?? "" }); localStorage.setItem(key, raw); rawAtLoad.current = raw; onValidated(`Ligne ${selected.line} : ${selected.from.name} → ${selected.to.name}${selectedReturn ? ` ; retour ligne ${selectedReturn.line} : ${selectedReturn.from.name} → ${selectedReturn.to.name}` : " ; retour non choisi"}`);
     } catch { setMessage("Enregistrement impossible. Les données existantes sont conservées."); }
   };
   return <section aria-label="Étape 2 : destination">
@@ -95,15 +107,18 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
     <p>Cliquez sur la carte pour placer la destination.</p>
     {!map && <p role="alert">La carte principale est indisponible.</p>}
     <p>{destination ? `Destination : ${destination[1].toFixed(5)}, ${destination[0].toFixed(5)}` : "Aucune destination placée."}</p>
-    <details><summary>Indiquer les coordonnées au clavier</summary><label className="project-field">Longitude<input type="number" step="any" value={longitude} onChange={(event) => setLongitude(event.target.value)} /></label><label className="project-field">Latitude<input type="number" step="any" value={latitude} onChange={(event) => setLatitude(event.target.value)} /></label><button type="button" onClick={() => { const point: Coordinate = [Number(longitude), Number(latitude)]; if (!longitude.trim() || !latitude.trim() || !validPoint(point)) { setMessage("Renseignez une longitude et une latitude valides."); return; } setDestination(point); setSelectedId(""); setMessage(""); map?.flyTo({ center: point }); }}>Placer le repère</button></details>
-    <label className="project-field">Rayon de marche : {radius} minutes<input type="range" min="2" max="5" step="1" value={radius} onChange={(event) => { setRadius(Number(event.target.value)); setSelectedId(""); }} /></label>
-    <label className="project-field">Vitesse de marche supposée (km/h)<input type="number" min="1" max="10" step="0.5" value={speed} onChange={(event) => { setSpeed(Number(event.target.value)); setSelectedId(""); }} /></label>
+    <details><summary>Indiquer les coordonnées au clavier</summary><label className="project-field">Longitude<input type="number" step="any" value={longitude} onChange={(event) => setLongitude(event.target.value)} /></label><label className="project-field">Latitude<input type="number" step="any" value={latitude} onChange={(event) => setLatitude(event.target.value)} /></label><button type="button" onClick={() => { const point: Coordinate = [Number(longitude), Number(latitude)]; if (!longitude.trim() || !latitude.trim() || !validPoint(point)) { setMessage("Renseignez une longitude et une latitude valides."); return; } setDestination(point); setSelectedId(""); setReturnId(""); setMessage(""); map?.flyTo({ center: point }); }}>Placer le repère</button></details>
+    <label className="project-field">Rayon de marche : {radius} minutes<input type="range" min="2" max="5" step="1" value={radius} onChange={(event) => { setRadius(Number(event.target.value)); setSelectedId(""); setReturnId(""); }} /></label>
+    <label className="project-field">Vitesse de marche supposée (km/h)<input type="number" min="1" max="10" step="0.5" value={speed} onChange={(event) => { setSpeed(Number(event.target.value)); setSelectedId(""); setReturnId(""); }} /></label>
     {(speed < 1 || speed > 10 || !Number.isFinite(speed)) && <p role="alert">La vitesse doit être comprise entre 1 et 10 km/h.</p>}
     <details><summary>Hypothèses et limites</summary><p>Usagers estimés prenant le bus : {busDemand === null ? "inconnus" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(busDemand)} personnes/jour`}. Ils ne sont pas automatiquement affectés au trajet. Le repère vert est le centre approximatif du projet. La marche est estimée à vol d’oiseau ; le rayon s’applique au départ et à l’arrivée.</p><p>Un départ simulé à chaque heure, de 0 h à 23 h. Temps total : marche, attente et bus direct. Les courses après minuit de la veille sont prises en compte si le calendrier de la veille est disponible. Les courses du lendemain ne sont pas recherchées ; les départs sans course trouvée restent inconnus. Le tracé GTFS reste indicatif : montée et accessibilité non garanties.</p></details>
     <details><summary>{stops.length} arrêts proches du parking</summary><ul>{stops.map((stop) => <li key={stop.id}>{stop.name} ({stop.id}) · {Math.round(distanceMeters(origin, stop.coordinates))} m à vol d’oiseau</li>)}</ul></details>
-    <label className="project-field">Jour de semaine de référence<select value={date} onChange={(event) => { setDate(event.target.value); setSelectedId(""); }}><option value="">Choisir un jour</option>{schedule && Object.keys(schedule.serviceDates).sort().filter((d) => { const day = new Date(`${d}T12:00:00Z`).getUTCDay(); return day >= 1 && day <= 5; }).map((d) => <option value={d} key={d}>{d}</option>)}</select></label>
+    <label className="project-field">Jour de semaine de référence<select value={date} onChange={(event) => { setDate(event.target.value); setSelectedId(""); setReturnId(""); }}><option value="">Choisir un jour</option>{schedule && Object.keys(schedule.serviceDates).sort().filter((d) => { const day = new Date(`${d}T12:00:00Z`).getUTCDay(); return day >= 1 && day <= 5; }).map((d) => <option value={d} key={d}>{d}</option>)}</select></label>
     {destination && network && schedule && date && !routes.length && <p>Aucun trajet direct trouvé avec ces arrêts et ce jour. Essayez un rayon plus large ou une autre destination.</p>}
+    {routes.length > 0 && <p>Aller : propositions classées par temps moyen des départs calculés, marche et attente comprises.</p>}
     {routes.map((route) => <label key={route.id} className="roundabout-branch"><input type="radio" name="destination-route" checked={selectedId === route.id} onChange={() => { setSelectedId(route.id); setMessage(""); }} /> Ligne {route.line} vers {route.headsign} : {route.from.name} → {route.to.name} · moyenne {display(route.mean)}, min {display(route.min)}, max {display(route.max)} · {route.available}/24 départs calculés</label>)}
+    {selected && <RouteProfile route={selected} />}
+    {destination && network && schedule && date && <details><summary>Étudier le retour séparément</summary><p>Destination vers parking, calculé indépendamment avec les mêmes hypothèses. Choisissez un retour si nécessaire ; il sera enregistré avec l’aller.</p>{returnId && <button type="button" onClick={() => setReturnId("")}>Retirer le choix du retour</button>}{returnRoutes.length === 0 ? <p>Aucun retour direct trouvé pour ce jour et ce rayon.</p> : returnRoutes.map((route) => <section key={route.id}><label className="roundabout-branch"><input type="radio" name="return-route" checked={selectedReturn?.id === route.id} onChange={() => setReturnId(route.id)} /> Ligne {route.line} vers {route.headsign} : {route.from.name} → {route.to.name} · moyenne {display(route.mean)}, min {display(route.min)}, max {display(route.max)} · {route.available}/24 départs calculés</label><RouteProfile route={route} /></section>)}</details>}
     <button type="button" disabled={!loaded || !selected} onClick={save}>Valider et enregistrer la destination</button>
     {message && <p role="status">{message}</p>}
   </section>;

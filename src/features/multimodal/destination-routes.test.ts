@@ -17,16 +17,26 @@ describe("profils de trajets directs", () => {
     expect(result[0].min).toBe(10);
     expect(result[0].max).toBe(70);
     expect(result[0].mean).toBe(40);
+    expect(result[0].samples).toHaveLength(24);
+    expect(result[0].samples.slice(0, 3)).toEqual([70, 10, null]);
   });
   it("ne propose aucun trajet si les arrêts sont trop éloignés ou le jour inconnu", () => {
     expect(directRoutes(network, schedule, "2026-11-18", [5, 45], to.coordinates, 5, 5)).toEqual([]);
     expect(directRoutes(network, schedule, "2026-11-19", from.coordinates, to.coordinates, 5, 5)).toEqual([]);
   });
   it("inclut les courses après minuit du service de la veille", () => {
-    const previous = { ...schedule, serviceDates: { "2026-11-17": ["s"], "2026-11-18": [] }, trips: [{ ...schedule.trips[0], stops: [{ stopId: "a", departure: 88200, arrival: 88200, progress: 0 }, { stopId: "b", arrival: 88800, departure: 88800, progress: 1 }] }] } as Schedule;
+    const previous = { ...schedule, serviceDates: { "2026-11-17": ["s"], "2026-11-18": [] }, trips: [{ ...schedule.trips[0], stops: [{ stopId: "a", departure: 88200, arrival: 88200, progress: 0 }, { stopId: "b", arrival: 88800, departure: 88800, progress: 1 }] }] } as unknown as Schedule;
     const result = directRoutes(network, previous, "2026-11-18", from.coordinates, to.coordinates, 5, 5);
     expect(result[0].available).toBe(1);
     expect(result[0].mean).toBe(40);
+    expect(result[0].samples.slice(0, 2)).toEqual([40, null]);
+  });
+  it("recherche le retour dans le bon ordre, sans supposer un service inverse", () => {
+    expect(directRoutes(network, schedule, "2026-11-18", to.coordinates, from.coordinates, 2, 5)).toEqual([]);
+    const reverse = { lines: [{ ...network.lines[0], variants: [{ ...network.lines[0].variants[0], stops: [to, from] }] }] } as SibraData;
+    const reverseSchedule = { ...schedule, trips: [{ ...schedule.trips[0], stops: [{ stopId: "b", departure: 7200, arrival: 7200 }, { stopId: "a", arrival: 7800, departure: 7800 }] }] } as unknown as Schedule;
+    const result = directRoutes(reverse, reverseSchedule, "2026-11-18", to.coordinates, from.coordinates, 2, 5);
+    expect(result[0].samples.slice(0, 4)).toEqual([130, 70, 10, null]);
   });
   it("trouve des courses directes Trésum–gare dans les données locales", () => {
     const realNetwork = JSON.parse(readFileSync("public/data/sibra.json", "utf8")) as SibraData;
