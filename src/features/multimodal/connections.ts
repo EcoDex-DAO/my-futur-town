@@ -3,6 +3,7 @@ import type { SibraData, SibraStop } from "../bus/shared/sibra";
 import { distanceMeters, type Coordinate, type DirectRoute } from "./destination-routes";
 
 export type ConnectionOption = { id: string; lineId: string; variantId: string; line: string; headsign: string; stops: SibraStop[] };
+export type ConnectionLine = { id: string; line: string; options: ConnectionOption[] };
 export type ConnectionRow = { tripId: string; originDeparture: number; arrival: number; connectingDeparture: number | null; connectingStop: SibraStop | null; walkSeconds: number | null; waitSeconds: number | null };
 export type ConnectionResult = { rows: ConnectionRow[]; incompleteCalendar: boolean };
 
@@ -14,6 +15,20 @@ export function connectionOptions(network: SibraData, destination: Coordinate, r
     const stops = variant.stops.slice(0, -1).filter((stop) => distanceMeters(destination, stop.coordinates) <= radiusMeters);
     return stops.length ? [{ id: `${line.id}|${variant.id}`, lineId: line.id, variantId: variant.id, line: line.shortName, headsign: variant.headsign, stops }] : [];
   }));
+}
+
+/** Une ligne est choisie globalement ; les anciens choix par variante restent reconnus. */
+export function groupConnectionLines(options: ConnectionOption[], selectedIds: string[]): { lines: ConnectionLine[]; selectedLineIds: string[]; unavailableIds: string[] } {
+  const grouped = new Map<string, ConnectionLine>();
+  for (const option of options) {
+    const line = grouped.get(option.lineId) ?? { id: option.lineId, line: option.line, options: [] };
+    line.options.push(option);
+    grouped.set(option.lineId, line);
+  }
+  const lines = [...grouped.values()];
+  const selectedLineIds = lines.filter((line) => selectedIds.includes(`line:${line.id}`) || line.options.some((option) => selectedIds.includes(option.id))).map((line) => line.id);
+  const unavailableIds = selectedIds.filter((id) => !lines.some((line) => id === `line:${line.id}` || line.options.some((option) => option.id === id)));
+  return { lines, selectedLineIds, unavailableIds };
 }
 
 /** Associe chaque course de l'aller au prochain départ après marche et marge de deux minutes. */

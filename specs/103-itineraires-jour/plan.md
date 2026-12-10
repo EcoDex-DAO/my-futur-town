@@ -4,4 +4,4 @@ Réutiliser le moteur direct de #103 et les horaires locaux issus de #89. Conser
 
 ## Correspondances
 
-Réutiliser les courses GTFS individuelles et les arrêts proches de la destination. Apparier les arrivées du trajet choisi aux prochains départs des lignes et sens choisis, avec distance de marche et marge minimale de 120 secondes. Limiter la recherche à la fin du lendemain et signaler les calendriers manquants et les hypothèses. Conserver les préférences dans le même enregistrement compatible.
+Réutiliser les courses GTFS individuelles et les arrêts proches de la destination. Apparier les arrivées du trajet choisi aux prochains départs des deux sens disponibles des lignes choisies, avec distance de marche et marge minimale de 120 secondes. Limiter la recherche à la fin du lendemain et signaler les calendriers manquants et les hypothèses. Conserver les préférences dans le même enregistrement compatible.

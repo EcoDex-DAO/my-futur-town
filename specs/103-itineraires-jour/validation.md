@@ -13,3 +13,8 @@
 - Choix de plusieurs lignes et directions aux arrêts proches de la destination ; les courses existantes sont comparées avec au moins 120 secondes après la marche. La sélection est enregistrée par projet.
 - Tests : 287 tests unitaires, compilation et TypeScript réussis ; parcours navigateur à 1440 et 390 px réussis, avec réouverture de la sélection. Aperçu sur `localhost:3001`.
 - Recherche des départs jusqu’à la fin du lendemain, sans durée maximale d’attente supposée. Les jours incomplets sont signalés. Les horaires GTFS sont théoriques, l’accès et la montée ne sont pas garantis ; la marche est estimée à vol d’oiseau. Aucune course supplémentaire n’est proposée.
+
+## Choix par ligne entière
+
+- Choix par ligne, sans imposer un sens ni répartir de pourcentage de flux. Les sens disponibles sont comparés séparément ; les anciennes sélections par variante restent reconnues.
+- Six tests ciblés, compilation et TypeScript réussis ; parcours navigateur 1440 et 390 px avec reprise réussis.

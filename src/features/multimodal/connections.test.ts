@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Schedule, ScheduleStop, ScheduleTrip } from "../bus/shared/bus-simulation";
 import type { SibraData } from "../bus/shared/sibra";
 import { directRoutes, type DirectRoute } from "./destination-routes";
-import { connectionOptions, findConnections } from "./connections";
+import { connectionOptions, findConnections, groupConnectionLines } from "./connections";
 
 const origin = { id: "A", name: "Pôle", coordinates: [6, 45] as [number, number] };
 const station = { id: "B", name: "Gare", coordinates: [6.01, 45] as [number, number] };
@@ -17,6 +17,16 @@ const schedule = (trips: ScheduleTrip[], serviceDates = dates): Schedule => ({ m
 const option = connectionOptions(network, station.coordinates, 5, 5)[0];
 
 describe("correspondances entre courses existantes", () => {
+  it("regroupe tous les sens d’une ligne et reprend les anciens choix par variante", () => {
+    const reverse = { ...option, id: "m|retour", variantId: "retour", headsign: "Retour" };
+    const other = { ...option, id: "n|aller", lineId: "n", line: "N" };
+    const grouped = groupConnectionLines([option, reverse, other], [option.id]);
+    expect(grouped.lines).toHaveLength(2);
+    expect(grouped.lines[0].options.map((item) => item.variantId)).toEqual(["direction", "retour"]);
+    expect(grouped.selectedLineIds).toEqual(["m"]);
+    expect(groupConnectionLines([option, reverse, other], ["line:m"]).selectedLineIds).toEqual(["m"]);
+    expect(groupConnectionLines([other], ["line:m"]).unavailableIds).toEqual(["line:m"]);
+  });
   it("retient le premier départ avec au moins deux minutes après la marche", () => {
     const data = schedule([
       trip("aller", "p", "aller", "s", [stop("A", 3500), stop("B", 3600)]),

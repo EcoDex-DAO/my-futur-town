@@ -9,3 +9,5 @@
 - [x] T006 Calculer les correspondances GTFS et cas de minuit.
 - [x] T007 Permettre le choix des lignes et afficher les arrivées et attentes.
 - [x] T008 Vérifier sauvegarde, tests, compilation et aperçu sur le port 3001.
+
+- [x] T009 Regrouper les choix par ligne entière, préserver les anciens choix et vérifier les deux sens.

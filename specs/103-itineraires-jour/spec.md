@@ -11,8 +11,8 @@
 
 ## Correspondances vers les lignes existantes
 
-- Choisir une ou plusieurs lignes et leurs directions parmi les arrêts proches de la destination.
-- Pour chaque arrivée prévue du trajet choisi, rechercher le prochain départ de chaque ligne choisie après la marche entre les arrêts et au moins deux minutes de marge. Afficher les heures, arrêts, durée de marche et attente ; aucune durée maximale d’attente n’est supposée.
+- Choisir une ou plusieurs lignes entières parmi les arrêts proches de la destination : examiner leurs deux sens lorsqu’ils sont disponibles, sans répartir les flux à cette étape.
+- Pour chaque arrivée prévue du trajet choisi, rechercher le prochain départ de chaque sens disponible des lignes choisies après la marche entre les arrêts et au moins deux minutes de marge. Afficher les heures, arrêts, durée de marche et attente ; aucune durée maximale d’attente n’est supposée.
 - Distinguer une correspondance introuvable d’un calendrier incomplet ; les services de la veille et du lendemain sont examinés quand les données existent. Enregistrer les choix sans modifier les lignes.
 
 ## Cas limites

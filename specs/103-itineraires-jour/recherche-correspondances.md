@@ -2,7 +2,7 @@
 
 ## Demande du propriétaire
 
-Étudier les arrivées depuis le pôle en correspondance avec les lignes principales, avec au moins deux minutes de marge. L’utilisateur choisit les lignes et sens parmi ceux présents près de la destination. La marge de deux minutes suit la marche entre arrêts. Seules les courses existantes sont examinées ; aucun départ supplémentaire n’est proposé.
+Étudier les arrivées depuis le pôle en correspondance avec les lignes principales, avec au moins deux minutes de marge. L’utilisateur choisit des lignes entières près de la destination ; leurs deux sens sont étudiés lorsqu’ils sont disponibles. La répartition des flux entre lignes sera définie plus tard. La marge de deux minutes suit la marche entre arrêts. Seules les courses existantes sont examinées ; aucun départ supplémentaire n’est proposé.
 
 ## Acquis et limites
 
