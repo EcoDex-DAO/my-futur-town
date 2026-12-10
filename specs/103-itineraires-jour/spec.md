@@ -9,6 +9,12 @@
 - Examiner séparément les trajets directs du retour et enregistrer un retour facultatif, sans supposer que le trajet inverse existe.
 - Conserver les choix et hypothèses du projet et rouvrir les résultats ; ne pas modifier projets, scénarios ou parts modales.
 
+## Correspondances vers les lignes existantes
+
+- Choisir une ou plusieurs lignes et leurs directions parmi les arrêts proches de la destination.
+- Pour chaque arrivée prévue du trajet choisi, rechercher le prochain départ de chaque ligne choisie après la marche entre les arrêts et au moins deux minutes de marge. Afficher les heures, arrêts, durée de marche et attente ; aucune durée maximale d’attente n’est supposée.
+- Distinguer une correspondance introuvable d’un calendrier incomplet ; les services de la veille et du lendemain sont examinés quand les données existent. Enregistrer les choix sans modifier les lignes.
+
 ## Cas limites
 
 Réseau ou calendrier indisponible, aucun trajet, retour absent, vitesse invalide, course après minuit et absence de départ : afficher l’inconnu sans l’assimiler à zéro. Les résultats restent théoriques, les courses du lendemain ne sont pas recherchées.

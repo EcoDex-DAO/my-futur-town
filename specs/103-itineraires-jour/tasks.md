@@ -5,3 +5,7 @@
 - [x] T003 Afficher les résultats par heure et le retour séparé, préserver la sauvegarde.
 - [x] T004 Vérifier tests, compilation et parcours ordinateur/mobile.
 - [ ] T005 Présenter les limites et transmettre à l’orchestrateur sans PR.
+
+- [x] T006 Calculer les correspondances GTFS et cas de minuit.
+- [x] T007 Permettre le choix des lignes et afficher les arrivées et attentes.
+- [x] T008 Vérifier sauvegarde, tests, compilation et aperçu sur le port 3001.

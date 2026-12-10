@@ -31,6 +31,14 @@ for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, as
   const firstRoute = dialog.getByRole("radio", { name: /Ligne/ }).first();
   await expect(firstRoute).toBeVisible({ timeout: 90000 });
   await firstRoute.check();
+  const firstConnection = dialog.getByRole("region", { name: "Correspondances" }).getByRole("checkbox").first();
+  await expect(firstConnection).toBeVisible();
+  await firstConnection.check();
+  await expect(firstConnection).toBeChecked();
+  const connectionSummary = dialog.getByText(/arrivées avec départ trouvé/).first();
+  await expect(connectionSummary).toBeVisible();
+  await connectionSummary.click();
+  await expect(dialog.getByRole("columnheader", { name: "Correspondance" })).toBeVisible();
   await dialog.getByText("Voir les temps heure par heure").first().click();
   await expect(dialog.getByRole("columnheader", { name: "Départ simulé" })).toBeVisible();
   await expect(dialog.getByRole("rowheader", { name: "23 h" })).toBeVisible();
@@ -45,5 +53,6 @@ for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, as
   await dialog.getByRole("button", { name: "Valider et enregistrer", exact: true }).click();
   await expect(dialog.getByText(/Destination : 45.90108, 6.12157/)).toBeVisible();
   await expect(dialog.getByRole("radio", { name: /Ligne/ }).first()).toBeChecked({ timeout: 90000 });
+  await expect(dialog.getByRole("region", { name: "Correspondances" }).getByRole("checkbox").first()).toBeChecked();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-v1:p")!).captureModes.bus)).toBe("40");
 });
