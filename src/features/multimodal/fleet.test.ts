@@ -53,6 +53,7 @@ describe("départs et cycles", () => {
     ], times, 3, 5, Array(1440).fill(0.5));
     expect(result.departures.map((d) => d.minute)).toEqual([465, 475]);
     expect(result.departures.map((d) => d.seats)).toEqual([null, 5]);
+    expect(result.departures.map((d) => d.seatsUpperBound)).toEqual([null, null]);
     expect(result.departures[0].cycleSeconds).toBe(1518);
     expect(result.departures[0].transfers).toEqual(["A", "B"]);
     expect(result.inDayConcurrent).toBe(2);
@@ -95,7 +96,15 @@ describe("départs et cycles", () => {
     const result = calculateFleet(transfers, times, 0, 0, Array(1440).fill(1), 18, false);
     expect(result.departures.map((departure) => departure.minute)).toEqual([30, 40]);
     expect(result.departures.map((departure) => departure.seats)).toEqual([null, null]);
+    expect(result.departures.map((departure) => departure.seatsUpperBound)).toEqual([null, 10]);
     expect(result.inDayConcurrent).toBeNull();
+  });
+  it("ne donne aucune borne lorsque le flux de l’intervalle est inconnu", () => {
+    const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(2);
+    const arrivals: (number | null)[] = Array(1440).fill(1); arrivals[35] = null;
+    const transfers = [1800, 2400].map((departureSeconds) => ({ departureSeconds, walkSeconds: 0, label: "A" }));
+    const result = calculateFleet(transfers, times, 0, 0, arrivals, 18, false);
+    expect(result.departures[1].seatsUpperBound).toBeNull();
   });
   it("conserve un seul cycle traversant deux tranches routières", () => {
     const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(2.8);

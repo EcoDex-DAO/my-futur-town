@@ -51,7 +51,7 @@ export function stopDemandPerMinute(model: Roundabout, walkMinutes = 3): (number
 }
 
 export type Transfer = { departureSeconds: number; walkSeconds: number; label: string };
-export type FleetDeparture = { minute: number; transfers: string[]; seats: number | null; cycleSeconds: number | null };
+export type FleetDeparture = { minute: number; transfers: string[]; seats: number | null; seatsUpperBound: number | null; cycleSeconds: number | null };
 
 /** Latest whole-minute departure for each selected connection; equal departures are shared. */
 export function calculateFleet(transfers: Transfer[], times: TravelTimes, minimum: number, maximum: number, arrivals: (number | null)[], loadingSeconds: number | null = 18, calendarComplete = true): { departures: FleetDeparture[]; unmatched: number; unknown: number; vehicles: number | null; inDayConcurrent: number | null } {
@@ -77,11 +77,15 @@ export function calculateFleet(transfers: Transfer[], times: TravelTimes, minimu
   const departures = minutes.map((minute, index): FleetDeparture => {
     const previous = minutes[index - 1];
     const demand = previous === undefined ? [] : arrivals.slice(previous, minute);
-    const seats = !calendarComplete || previous === undefined || unknown > 0 || demand.some((value) => value === null) ? null : Math.ceil(demand.reduce<number>((sum, value) => sum + (value ?? 0), 0));
+    const knownDemand = previous === undefined || demand.some((value) => value === null) ? null : Math.ceil(demand.reduce<number>((sum, value) => sum + (value ?? 0), 0));
+    const seats = calendarComplete && unknown === 0 ? knownDemand : null;
+    // Missing connections can add departures between two known departures, reducing
+    // their load. The accumulated demand is only an upper bound in that case.
+    const seatsUpperBound = !calendarComplete || unknown > 0 ? knownDemand : null;
     const outbound = times.outbound[Math.floor(minute / 30)];
     const returnMinute = validTime(outbound) && validTime(loadingSeconds) ? minute + outbound + loadingSeconds / 60 : NaN;
     const inbound = Number.isFinite(returnMinute) && returnMinute < 1440 ? times.inbound[Math.floor(returnMinute / 30)] : null;
-    return { minute, transfers: byMinute.get(minute)!, seats, cycleSeconds: validTime(outbound) && validTime(inbound) && validTime(loadingSeconds) ? (outbound + inbound) * 60 + loadingSeconds : null };
+    return { minute, transfers: byMinute.get(minute)!, seats, seatsUpperBound, cycleSeconds: validTime(outbound) && validTime(inbound) && validTime(loadingSeconds) ? (outbound + inbound) * 60 + loadingSeconds : null };
   });
   // Half-open cycles prevent counting a vehicle twice at a shared boundary.
   const inDayConcurrent = !calendarComplete || unmatched || unknown || departures.some((d) => d.cycleSeconds === null) ? null : departures.length === 0 ? 0 : Math.max(...departures.map((d) => departures.filter((other) => other.minute <= d.minute && other.minute * 60 + other.cycleSeconds! > d.minute * 60).length));
