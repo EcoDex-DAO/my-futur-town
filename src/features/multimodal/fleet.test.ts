@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newRoundabout } from "./roundabout";
-import { calculateFleet, demandPerMinute, emptyTravelTimes, scheduledTravelTimes, stopDemandPerMinute } from "./fleet";
+import { calculateFleet, demandPerMinute, emptyTravelTimes, nextTransfers, scheduledTravelTimes, stopDemandPerMinute } from "./fleet";
 
 function model() {
   const data = newRoundabout();
@@ -44,6 +44,16 @@ describe("demande pour la flotte", () => {
 
 
 describe("départs et cycles", () => {
+  it("retient le prochain passage accessible après la marche, par ligne et sens", () => {
+    const transfers = [
+      { departureSeconds: 100, walkSeconds: 20, label: "A vers nord" },
+      { departureSeconds: 119, walkSeconds: 20, label: "A vers nord" },
+      { departureSeconds: 140, walkSeconds: 20, label: "A vers nord" },
+      { departureSeconds: 130, walkSeconds: 20, label: "A vers nord" },
+      { departureSeconds: 125, walkSeconds: 10, label: "A vers sud" },
+    ];
+    expect(nextTransfers(transfers, 100).map((item) => item.departureSeconds)).toEqual([125, 130]);
+  });
   it("retient la dernière minute compatible, regroupe et compte les places sans affectation par ligne", () => {
     const times = emptyTravelTimes(); times.outbound.fill(10); times.inbound.fill(15);
     const result = calculateFleet([
@@ -96,8 +106,31 @@ describe("départs et cycles", () => {
     const result = calculateFleet(transfers, times, 0, 0, Array(1440).fill(1), 18, false);
     expect(result.departures.map((departure) => departure.minute)).toEqual([30, 40]);
     expect(result.departures.map((departure) => departure.seats)).toEqual([null, null]);
-    expect(result.departures.map((departure) => departure.seatsUpperBound)).toEqual([null, 10]);
+    expect(result.departures.map((departure) => departure.seatsUpperBound)).toEqual([null, null]);
     expect(result.inDayConcurrent).toBeNull();
+  });
+  it("regroupe des correspondances à des minutes différentes dans une fenêtre commune", () => {
+    const times = emptyTravelTimes(); times.outbound.fill(10); times.inbound.fill(15);
+    const transfers = [0, 120].map((offset, index) => ({ departureSeconds: 8 * 3600 + offset, walkSeconds: 120, label: `Ligne ${index + 1}` }));
+    const result = calculateFleet(transfers, times, 3, 5, Array(1440).fill(1));
+    expect(result.departures).toHaveLength(1);
+    expect(result.departures[0].minute).toBe(465);
+    expect(result.departures[0].connections).toEqual(transfers);
+    for (const transfer of result.departures[0].connections) {
+      const wait = transfer.departureSeconds - result.departures[0].minute * 60 - 10 * 60 - transfer.walkSeconds;
+      expect(wait).toBeGreaterThanOrEqual(180); expect(wait).toBeLessThanOrEqual(300);
+    }
+  });
+  it("sépare les correspondances lorsqu’aucune minute ne peut toutes les couvrir", () => {
+    const times = emptyTravelTimes(); times.outbound.fill(10); times.inbound.fill(15);
+    const transfers = [0, 120, 240].map((offset, index) => ({ departureSeconds: 8 * 3600 + offset, walkSeconds: 120, label: `Ligne ${index + 1}` }));
+    const result = calculateFleet(transfers, times, 3, 5, Array(1440).fill(1));
+    expect(result.departures).toHaveLength(2);
+    expect(result.departures.flatMap((item) => item.connections).map((item) => item.label).sort()).toEqual(["Ligne 1", "Ligne 2", "Ligne 3"]);
+    for (const departure of result.departures) for (const transfer of departure.connections) {
+      const wait = transfer.departureSeconds - departure.minute * 60 - 10 * 60 - transfer.walkSeconds;
+      expect(wait).toBeGreaterThanOrEqual(180); expect(wait).toBeLessThanOrEqual(300);
+    }
   });
   it("ne donne aucune borne lorsque le flux de l’intervalle est inconnu", () => {
     const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(2);

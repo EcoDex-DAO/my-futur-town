@@ -58,6 +58,7 @@ describe("correspondances entre courses existantes", () => {
     const result = selectedTransferDepartures(data, "2026-12-04", route, [option], 5);
     expect(result.complete).toBe(true);
     expect(result.transfers.map((item) => item.departureSeconds)).toEqual([86700, 87000]);
+    expect(result.transfers.map((item) => [item.tripId, item.serviceDate])).toEqual([["nuit", "2026-12-04"], ["lendemain", "2026-12-05"]]);
     delete data.serviceDates["2026-12-05"];
     expect(selectedTransferDepartures(data, "2026-12-04", route, [option], 5).complete).toBe(false);
   });

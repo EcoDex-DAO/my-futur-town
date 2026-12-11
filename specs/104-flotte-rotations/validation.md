@@ -2,7 +2,7 @@
 
 Branche `EcoDex-DAO/issue-106-rotations`, basée sur `b7e8472`. Aucune publication, fusion ni modification de données distantes.
 
-## Méthode actuelle
+## Méthode initiale avant regroupement
 
 Les parts d’entrée sur deux heures sont distribuées uniformément, puis décalées du temps voiture–arrêt réglable (trois minutes par défaut). Les mouvements, taux de captation et parts modales utilisent les conventions déjà affichées par le projet. Un trajet correspond à la dernière minute compatible avec chaque passage choisi ; des départs identiques sont regroupés. Les places arrondies au supérieur supposent que tout le flux en attente prend le prochain départ, sans prétendre répartir ce flux entre lignes. Le premier départ est inconnu, faute de départ précédent. Pour une correspondance à la seconde C et une marche M, chaque départ entier D du jour est admissible si min × 60 ≤ C − 60D − aller(D) × 60 − M ≤ max × 60. On choisit le dernier D admissible, puis on regroupe les correspondances partageant D. Un aller inconnu qui pourrait changer ce choix rend la correspondance inconnue ; aucune optimisation globale n’est déduite. Pour chaque départ après le premier, les places valent le plafond de la somme des flux par minute entre le départ précédent inclus et ce départ exclu ; si un flux ou une correspondance pouvant modifier ces intervalles est inconnu, elles restent inconnues. Le cycle vaut aller(D) + 18 secondes + retour au départ après retournement. Les cycles sont des intervalles ouverts à droite : un véhicule libéré exactement au départ suivant ne compte pas deux fois. Les cycles simultanés ne comptent que les départs du jour ; la flotte totale reste inconnue faute de connaître les véhicules déjà engagés avant minuit.
 
@@ -27,7 +27,7 @@ Le jour est choisi automatiquement parmi les mercredis disposant des calendriers
 
 Le port 3001 est occupé par un serveur de l’espace issue-105-trajets : aucun aperçu n’y est lancé ni arrêté.
 
-## Décisions du propriétaire
+## Décisions initiales du propriétaire
 
 Le dernier départ compatible est retenu. Afficher les voyageurs théoriques par départ sans contrainte de capacité pour cette version. Le déchargement dure 18 secondes, puis le véhicule revient plein ou vide ; les voyageurs au retour seront étudiés ultérieurement. Le minimum de véhicules vise les départs calculés, sous réserve des données disponibles, notamment autour de minuit. Les vérifications ci-dessus précèdent ces derniers changements et doivent être renouvelées.
 
@@ -41,8 +41,16 @@ Le choix manuel du jour a été retiré du parcours de destination. Un mercredi 
 
 Build de production et 303 tests unitaires réussis. Les deux parcours Playwright sur 1440 et 390 px réussissent avec stockage isolé : destination, ligne, rotations, interactions, reprise de deux projets et conflit entre onglets. Le navigateur contenant le projet réel n'a pas été consulté ; ses données n'ont pas été modifiées. La décision sur les périodes sans horaires retour reste suivie dans #108. La validation visuelle du propriétaire reste nécessaire.
 
-## Calendrier incomplet et borne de passagers
+## Historique : calendrier incomplet et borne de passagers
 
 Pour deux départs connus successifs et un flux renseigné, la somme des arrivées sur leur intervalle fournit une borne maximale théorique lorsque des correspondances peuvent manquer : un départ supplémentaire peut réduire le nombre de passagers à bord. L'interface affiche cette borne avec `≤` et conserve la valeur exacte inconnue. Le premier départ et les intervalles dont le flux est inconnu restent `?` ; la borne de flotte demeure inconnue si le calendrier est incomplet. Ce calcul ne remplit pas le calendrier manquant et suppose toujours que tous les voyageurs montent au prochain départ.
 
 Le 11 décembre, un test isolé a aussi vérifié le calcul de cette borne avec une copie temporaire des flux du projet A, lue dans Firefox avec l'accord du propriétaire. La copie a été supprimée ; aucun stockage du navigateur n'a été modifié. La base Firefox étant verrouillée, la lecture sans verrou pouvait refléter un instantané en retard.
+
+## Regroupement des correspondances
+
+Le propriétaire demande de réduire les départs et de voir les bus regroupés par trajet. Le calcul choisit à chaque étape la minute couvrant le plus de correspondances non encore regroupées, puis la minute la plus tardive en cas d'égalité. Si cette méthode produit plus de départs que l'ancien regroupement par dernière minute compatible, celui-ci est conservé. Chaque correspondance regroupée respecte les limites de transfert saisies. Cette méthode ne garantit pas le minimum global de navettes ni de véhicules. L'identifiant de course GTFS ne désigne pas nécessairement un véhicule physique.
+
+La borne décrite dans la section historique n'est plus utilisée : des correspondances manquantes peuvent modifier le regroupement et les horaires de navette eux-mêmes. Si le calendrier ou des correspondances restent inconnus, les passagers par départ restent inconnus ; le nombre affiché de départs se limite aux données disponibles. Le mercredi type complet est traité dans #108, sans changer la date enregistrée du projet.
+
+Contrôles du regroupement : cas de fenêtres communes ou incompatibles, prochain passage après la marche et conservation des inconnues. Sur le scénario navigateur isolé, le nombre de départs passe de 183 à 82 pour les mêmes choix de test, sans généraliser ce chiffre au projet réel. Le parcours réduit vérifiant le détail au survol, au toucher et au clavier passe à 1440 et 390 px. Le parcours complet précédent a échoué sur un délai global et une interaction clavier instable ; la reprise complète après intégration dans #108 doit être revérifiée.

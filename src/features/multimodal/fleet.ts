@@ -50,28 +50,67 @@ export function stopDemandPerMinute(model: Roundabout, walkMinutes = 3): (number
   });
 }
 
-export type Transfer = { departureSeconds: number; walkSeconds: number; label: string };
-export type FleetDeparture = { minute: number; transfers: string[]; seats: number | null; seatsUpperBound: number | null; cycleSeconds: number | null };
+export type Transfer = { departureSeconds: number; walkSeconds: number; label: string; tripId?: string; serviceDate?: string };
+export type FleetDeparture = { minute: number; transfers: string[]; connections: Transfer[]; seats: number | null; seatsUpperBound: number | null; cycleSeconds: number | null };
 
-/** Latest whole-minute departure for each selected connection; equal departures are shared. */
+/** Next reachable passage for each line, direction and stop, after walking. */
+export function nextTransfers(transfers: Transfer[], arrivalSeconds: number): Transfer[] {
+  const nearest = new Map<string, Transfer>();
+  for (const transfer of transfers) {
+    if (transfer.departureSeconds < arrivalSeconds + transfer.walkSeconds) continue;
+    const previous = nearest.get(transfer.label);
+    if (!previous || transfer.departureSeconds < previous.departureSeconds) nearest.set(transfer.label, transfer);
+  }
+  return [...nearest.values()].sort((a, b) => a.departureSeconds - b.departureSeconds);
+}
+
+/** Greedily group compatible connections, preferring the latest minute in a tie. */
 export function calculateFleet(transfers: Transfer[], times: TravelTimes, minimum: number, maximum: number, arrivals: (number | null)[], loadingSeconds: number | null = 18, calendarComplete = true): { departures: FleetDeparture[]; unmatched: number; unknown: number; vehicles: number | null; inDayConcurrent: number | null } {
   if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || minimum < 0 || maximum < minimum || arrivals.length !== 1440) return { departures: [], unmatched: 0, unknown: transfers.length, vehicles: null, inDayConcurrent: null };
   const validTime = (n: number | null | undefined): n is number => n !== null && n !== undefined && Number.isFinite(n) && n >= 0;
-  const byMinute = new Map<number, string[]>();
+  const maximumOutbound = times.outbound.length === 48 && times.outbound.every(validTime) ? Math.max(...times.outbound as number[]) : null;
+  const candidates = Array.from({ length: 1440 }, () => new Set<number>());
+  const compatible: number[][] = [];
+  const considered: Transfer[] = [];
   let unmatched = 0;
   let unknown = 0;
   for (const transfer of transfers.filter((item) => item.departureSeconds >= 0 && item.departureSeconds < 172800)) {
-    let chosen = -1;
+    const minutes: number[] = [];
     let missing = false;
-    for (let minute = Math.min(1439, Math.floor(transfer.departureSeconds / 60)); minute >= 0; minute--) {
+    let found = false;
+    // Include a guard minute to avoid excluding a boundary through floating-point rounding.
+    const earliest = maximumOutbound === null ? 0 : Math.max(0, Math.floor((transfer.departureSeconds - maximum * 60 - transfer.walkSeconds - maximumOutbound * 60) / 60) - 1);
+    for (let minute = Math.min(1439, Math.floor(transfer.departureSeconds / 60)); minute >= earliest; minute--) {
       const outbound = times.outbound[Math.floor(minute / 30)];
-      if (!validTime(outbound)) { missing = true; continue; }
+      if (!validTime(outbound)) { if (!found) missing = true; continue; }
       const wait = transfer.departureSeconds - minute * 60 - outbound * 60 - transfer.walkSeconds;
-      if (wait >= minimum * 60 && wait <= maximum * 60) { chosen = minute; break; }
+      if (wait >= minimum * 60 && wait <= maximum * 60) { found = true; minutes.push(minute); }
     }
     if (missing) { unknown++; continue; }
-    if (chosen < 0) { if (transfer.departureSeconds < 86400) unmatched++; continue; }
-    byMinute.set(chosen, [...(byMinute.get(chosen) ?? []), transfer.label]);
+    if (!minutes.length) { if (transfer.departureSeconds < 86400) unmatched++; continue; }
+    const index = considered.length; considered.push(transfer); compatible.push(minutes);
+    for (const minute of minutes) candidates[minute].add(index);
+  }
+  const byMinute = new Map<number, Transfer[]>();
+  while (true) {
+    let best = -1, count = 0;
+    for (let minute = 0; minute < candidates.length; minute++) {
+      if (candidates[minute].size >= count && candidates[minute].size > 0) { best = minute; count = candidates[minute].size; }
+    }
+    if (best < 0) break;
+    const covered = [...candidates[best]];
+    byMinute.set(best, covered.map((index) => considered[index]));
+    for (const index of covered) for (const minute of compatible[index]) candidates[minute].delete(index);
+  }
+  // Keep the previous latest-departure grouping if the heuristic produces more trips.
+  const latest = new Map<number, Transfer[]>();
+  for (let index = 0; index < considered.length; index++) {
+    const minute = compatible[index][0];
+    latest.set(minute, [...(latest.get(minute) ?? []), considered[index]]);
+  }
+  if (latest.size < byMinute.size) {
+    byMinute.clear();
+    for (const [minute, connections] of latest) byMinute.set(minute, connections);
   }
   const minutes = [...byMinute.keys()].sort((a, b) => a - b);
   const departures = minutes.map((minute, index): FleetDeparture => {
@@ -79,13 +118,14 @@ export function calculateFleet(transfers: Transfer[], times: TravelTimes, minimu
     const demand = previous === undefined ? [] : arrivals.slice(previous, minute);
     const knownDemand = previous === undefined || demand.some((value) => value === null) ? null : Math.ceil(demand.reduce<number>((sum, value) => sum + (value ?? 0), 0));
     const seats = calendarComplete && unknown === 0 ? knownDemand : null;
-    // Missing connections can add departures between two known departures, reducing
-    // their load. The accumulated demand is only an upper bound in that case.
-    const seatsUpperBound = !calendarComplete || unknown > 0 ? knownDemand : null;
+    // Missing connections can change which departures the grouping selects.
+    // Therefore no bound on a particular departure is safe with incomplete input.
+    const seatsUpperBound = null;
     const outbound = times.outbound[Math.floor(minute / 30)];
     const returnMinute = validTime(outbound) && validTime(loadingSeconds) ? minute + outbound + loadingSeconds / 60 : NaN;
     const inbound = Number.isFinite(returnMinute) && returnMinute < 1440 ? times.inbound[Math.floor(returnMinute / 30)] : null;
-    return { minute, transfers: byMinute.get(minute)!, seats, seatsUpperBound, cycleSeconds: validTime(outbound) && validTime(inbound) && validTime(loadingSeconds) ? (outbound + inbound) * 60 + loadingSeconds : null };
+    const connections = byMinute.get(minute)!;
+    return { minute, transfers: connections.map((item) => item.label), connections, seats, seatsUpperBound, cycleSeconds: validTime(outbound) && validTime(inbound) && validTime(loadingSeconds) ? (outbound + inbound) * 60 + loadingSeconds : null };
   });
   // Half-open cycles prevent counting a vehicle twice at a shared boundary.
   const inDayConcurrent = !calendarComplete || unmatched || unknown || departures.some((d) => d.cycleSeconds === null) ? null : departures.length === 0 ? 0 : Math.max(...departures.map((d) => departures.filter((other) => other.minute <= d.minute && other.minute * 60 + other.cycleSeconds! > d.minute * 60).length));
