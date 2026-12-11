@@ -98,7 +98,7 @@ export function FleetPanel({ projectId, model, transfers, calendarComplete, sugg
       const raw = JSON.stringify(study); localStorage.setItem(key, raw); snapshot.current = raw; baseline.current = raw; onDirtyChange(false); setMessage("Hypothèses enregistrées dans ce navigateur pour ce projet.");
     } catch { setMessage("Enregistrement impossible : les données existantes sont conservées."); }
   };
-  return <section aria-label="Flotte et rotations"><h3>3. Flotte et rotations</h3>
+  return <section aria-label="Flotte et rotations"><h3>4. Flotte et rotations</h3>
     <p>Étude théorique : les voyageurs arrivent uniformément dans chaque tranche routière de deux heures, puis marchent jusqu’à l’arrêt. Aucun voyageur n’est réparti entre les lignes. Les horaires ne garantissent pas la correspondance.</p>
     <label className="project-field">Temps moyen entre voiture et arrêt (minutes)<input type="number" min="0" step="any" placeholder="Inconnu" value={study.walk ?? ""} onChange={(e) => setStudy({ ...study, walk: e.target.value })} /></label>
     {!validWalk && <p>Indiquez un temps de marche positif ou nul ; vide signifie inconnu.</p>}
