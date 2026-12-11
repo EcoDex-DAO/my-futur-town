@@ -7,7 +7,8 @@ import { parseSibraData, type SibraData } from "../bus/shared/sibra";
 import { projectParkingBounds } from "./project-parking-map";
 import type { ProjectZone } from "./project-zone";
 import { directRoutes, distanceMeters, type Coordinate, type DirectRoute } from "./destination-routes";
-import { connectionOptions, findConnections, groupConnectionLines } from "./connections";
+import { scheduledTravelTimes, type TravelTimes } from "./fleet";
+import { connectionOptions, findConnections, groupConnectionLines, selectedTransferDepartures } from "./connections";
 
 type Saved = { destination: Coordinate; radius: number; speed: number; date: string; selectedId: string; returnId?: string; connectionIds?: string[] };
 const validPoint = (value: unknown): value is Coordinate => Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === "number" && Number.isFinite(n)) && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90;
@@ -21,7 +22,7 @@ function RouteProfile({ route }: { route: DirectRoute }) {
   </details>;
 }
 
-export function DestinationPanel({ projectId, zone, busDemand, map, onValidated }: { projectId: string; zone: ProjectZone; busDemand: number | null; map: maplibregl.Map | null; onValidated: (summary: string) => void }) {
+export function DestinationPanel({ projectId, zone, busDemand, map, onValidated }: { projectId: string; zone: ProjectZone; busDemand: number | null; map: maplibregl.Map | null; onValidated: (summary: string, transfers: import("./fleet").Transfer[], complete: boolean, times: TravelTimes) => void }) {
   const [network, setNetwork] = useState<SibraData | null>(null);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [destination, setDestination] = useState<Coordinate | null>(null);
@@ -56,7 +57,14 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
   useEffect(() => {
     const controller = new AbortController();
     Promise.all(["/data/sibra.json", "/data/sibra-schedule.json"].map((url) => fetch(url, { signal: controller.signal }).then((response) => { if (!response.ok) throw Error(); return response.json(); })))
-      .then(([routes, timetable]) => { const n = parseSibraData(routes), s = parseSchedule(timetable); if (n.metadata.validFrom !== s.metadata.validFrom || n.metadata.validTo !== s.metadata.validTo) throw Error(); setNetwork(n); setSchedule(s); setDate((current) => current || Object.keys(s.serviceDates).sort().find((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 3 && s.serviceDates[d].length > 0) || ""); })
+      .then(([routes, timetable]) => { const n = parseSibraData(routes), s = parseSchedule(timetable); if (n.metadata.validFrom !== s.metadata.validFrom || n.metadata.validTo !== s.metadata.validTo) throw Error(); setNetwork(n); setSchedule(s); setDate((current) => {
+        if (current) return current;
+        const counts = new Map<string, number>();
+        for (const trip of s.trips) counts.set(trip.serviceId, (counts.get(trip.serviceId) ?? 0) + 1);
+        const candidates = Object.keys(s.serviceDates).sort().filter((d) => { const stamp = Date.parse(`${d}T00:00:00Z`); const previous = new Date(stamp - 86400000).toISOString().slice(0, 10), next = new Date(stamp + 86400000).toISOString().slice(0, 10); return new Date(stamp).getUTCDay() === 3 && s.serviceDates[d].length > 0 && Object.hasOwn(s.serviceDates, previous) && Object.hasOwn(s.serviceDates, next); });
+        candidates.sort((a, b) => s.serviceDates[b].reduce((sum, id) => sum + (counts.get(id) ?? 0), 0) - s.serviceDates[a].reduce((sum, id) => sum + (counts.get(id) ?? 0), 0));
+        return candidates[0] ?? "";
+      }); })
       .catch(() => { if (!controller.signal.aborted) setMessage("Réseau ou horaires indisponibles : les trajets sont inconnus."); });
     return () => controller.abort();
   }, []);
@@ -106,7 +114,7 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
     if (returnId && !selectedReturn) { setMessage("Le retour enregistré n’est plus disponible. Choisissez un autre retour ou retirez ce choix avant d’enregistrer."); return; }
     try {
       if (localStorage.getItem(key) !== rawAtLoad.current) { setMessage("Ce choix a changé dans un autre onglet. Rechargez avant d’enregistrer : aucune donnée n’a été écrasée."); return; }
-      const raw = JSON.stringify({ destination, radius, speed, date, selectedId, returnId: selectedReturn?.id ?? "", connectionIds }); localStorage.setItem(key, raw); rawAtLoad.current = raw; onValidated(`Ligne ${selected.line} : ${selected.from.name} → ${selected.to.name}${selectedReturn ? ` ; retour ligne ${selectedReturn.line} : ${selectedReturn.from.name} → ${selectedReturn.to.name}` : " ; retour non choisi"}`);
+      const raw = JSON.stringify({ destination, radius, speed, date, selectedId, returnId: selectedReturn?.id ?? "", connectionIds }); localStorage.setItem(key, raw); rawAtLoad.current = raw; const selection = schedule ? selectedTransferDepartures(schedule, date, selected, options.filter((option) => grouped.selectedLineIds.includes(option.lineId)), speed) : { transfers: [], complete: false }; onValidated(`Ligne ${selected.line} : ${selected.from.name} → ${selected.to.name}${selectedReturn ? ` ; retour ligne ${selectedReturn.line} : ${selectedReturn.from.name} → ${selectedReturn.to.name}` : " ; retour non choisi"}`, selection.transfers, selection.complete && grouped.unavailableIds.length === 0 && grouped.selectedLineIds.length > 0, { outbound: schedule ? scheduledTravelTimes(schedule, date, selected) : Array(48).fill(null), inbound: schedule && selectedReturn ? scheduledTravelTimes(schedule, date, selectedReturn) : Array(48).fill(null), source: `Horaires théoriques SIBRA, ${date} ; aller ${selected.id}, retour ${selectedReturn?.id ?? "non choisi"}`, date });
     } catch { setMessage("Enregistrement impossible. Les données existantes sont conservées."); }
   };
   return <section aria-label="Étape 2 : destination">
@@ -120,7 +128,7 @@ export function DestinationPanel({ projectId, zone, busDemand, map, onValidated 
     {(speed < 1 || speed > 10 || !Number.isFinite(speed)) && <p role="alert">La vitesse doit être comprise entre 1 et 10 km/h.</p>}
     <details><summary>Hypothèses et limites</summary><p>Usagers estimés prenant le bus : {busDemand === null ? "inconnus" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(busDemand)} personnes/jour`}. Ils ne sont pas automatiquement affectés au trajet. Le repère vert est le centre approximatif du projet. La marche est estimée à vol d’oiseau ; le rayon s’applique au départ et à l’arrivée.</p><p>Un départ simulé à chaque heure, de 0 h à 23 h. Temps total : marche, attente et bus direct. Les courses après minuit de la veille sont prises en compte si le calendrier de la veille est disponible. Les courses du lendemain ne sont pas recherchées ; les départs sans course trouvée restent inconnus. Le tracé GTFS reste indicatif : montée et accessibilité non garanties.</p></details>
     <details><summary>{stops.length} arrêts proches du parking</summary><ul>{stops.map((stop) => <li key={stop.id}>{stop.name} ({stop.id}) · {Math.round(distanceMeters(origin, stop.coordinates))} m à vol d’oiseau</li>)}</ul></details>
-    <label className="project-field">Jour de semaine de référence<select value={date} onChange={(event) => { setDate(event.target.value); setSelectedId(""); setReturnId(""); }}><option value="">Choisir un jour</option>{schedule && Object.keys(schedule.serviceDates).sort().filter((d) => { const day = new Date(`${d}T12:00:00Z`).getUTCDay(); return day >= 1 && day <= 5; }).map((d) => <option value={d} key={d}>{d}</option>)}</select></label>
+    <p>Horaires théoriques d’un jour de semaine de référence : {date || "inconnu"}. Ils ne représentent pas nécessairement tous les jours ouvrés.</p>
     {destination && network && schedule && date && !routes.length && <p>Aucun trajet direct trouvé avec ces arrêts et ce jour. Essayez un rayon plus large ou une autre destination.</p>}
     {routes.length > 0 && <p>Aller : propositions classées par temps moyen des départs calculés, marche et attente comprises.</p>}
     {routes.map((route) => <label key={route.id} className="roundabout-branch"><input type="radio" name="destination-route" checked={selectedId === route.id} onChange={() => { setSelectedId(route.id); setMessage(""); }} /> Ligne {route.line} vers {route.headsign} : {route.from.name} → {route.to.name} · moyenne {display(route.mean)}, min {display(route.min)}, max {display(route.max)} · {route.available}/24 départs calculés</label>)}

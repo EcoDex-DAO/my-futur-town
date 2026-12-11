@@ -1,13 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { newRoundabout } from "../src/features/multimodal/roundabout";
 
+test.use({ hasTouch: true });
+
 for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
   await page.route("https://tiles.openfreemap.org/styles/liberty", (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e5eee8" } }] } }));
-  const project = { version: 1, projects: [{ id: "p", name: "Projet de test", parking: null, flows: [], zone: { kind: "polygon", points: [[6.1304, 45.8958], [6.1306, 45.8958], [6.1306, 45.896], [6.1304, 45.896]] } }] };
+  if (width === 390) await page.route("**/data/sibra-schedule.json", async (route) => {
+    const response = await route.fetch();
+    const schedule = await response.json();
+    delete schedule.serviceDates["2026-11-17"];
+    await route.fulfill({ response, json: schedule });
+  });
+  const project = { version: 1, projects: ["q", "p"].map((id) => ({ id, name: `Projet ${id}`, parking: null, flows: [], zone: { kind: "polygon", points: [[6.1304, 45.8958], [6.1306, 45.8958], [6.1306, 45.896], [6.1304, 45.896]] } })) };
   const roundabout = newRoundabout();
   roundabout.captureModes = { peoplePerCar: "1.7", bus: "40", bike: "20", walking: "10" };
-  await page.addInitScript(({ project, roundabout }) => { localStorage.setItem("mft-tresums-projects-v1", JSON.stringify(project)); localStorage.setItem("mft-roundabout-v1:p", JSON.stringify(roundabout)); }, { project, roundabout });
+  await page.addInitScript(({ project, roundabout }) => { localStorage.setItem("mft-tresums-projects-v1", JSON.stringify(project)); localStorage.setItem("mft-roundabout-v1:p", JSON.stringify(roundabout)); localStorage.setItem("mft-roundabout-v1:q", JSON.stringify({ ...roundabout, captureModes: { ...roundabout.captureModes, bus: "25" } })); localStorage.setItem("mft-fleet-v1:q", JSON.stringify({ minimum: "9", maximum: "10", times: { source: "autre projet", date: "", outbound: Array(48).fill(null), inbound: Array(48).fill(null) } })); }, { project, roundabout });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.getByText("Chargement de la carte d’Annecy…")).toBeHidden({ timeout: 90000 });
   await page.getByRole("button", { name: "Menu Trésums" }).click();
@@ -28,6 +36,7 @@ for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, as
   await dialog.getByLabel("Longitude").fill("6.12157");
   await dialog.getByLabel("Latitude").fill("45.90108");
   await dialog.getByRole("button", { name: "Placer le repère" }).click();
+  await expect(dialog.getByText(/Horaires théoriques d’un jour de semaine de référence/)).toContainText(width === 390 ? "2026-11-25" : "2026-11-18");
   const firstRoute = dialog.getByRole("radio", { name: /Ligne/ }).first();
   await expect(firstRoute).toBeVisible({ timeout: 90000 });
   await firstRoute.check();
@@ -47,7 +56,35 @@ for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, as
   await dialog.getByRole("button", { name: "Valider et enregistrer la destination" }).click();
   await expect(dialog.getByRole("heading", { name: "Destination enregistrée" })).toBeVisible();
   await expect(dialog).not.toHaveClass(/destination-compact/);
-  await expect(dialog.getByRole("button", { name: /Étape 3/ })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Étape 3 · Horaires des rotations" }).click();
+  await expect(dialog.getByRole("heading", { name: "3. Flotte et rotations" })).toBeVisible();
+  await dialog.getByLabel("Transfert minimal après la marche entre arrêts (minutes)").fill("0");
+  await dialog.getByLabel("Attente maximale après la marche entre arrêts (minutes)").fill("10");
+  const loadingTime = dialog.getByLabel("Temps de chargement et déchargement à destination (secondes)");
+  await expect(loadingTime).toHaveValue("18");
+  await loadingTime.fill("24");
+  const minute = dialog.getByRole("table", { name: "Horaires théoriques des rotations" }).getByRole("button").first();
+  await expect(minute).toBeVisible();
+  if (width === 1440) { await minute.hover(); await expect(minute).toHaveAttribute("aria-expanded", "false"); await expect(minute).toHaveAttribute("aria-expanded", "true", { timeout: 5000 }); }
+  else { await minute.scrollIntoViewIfNeeded(); const box = await minute.boundingBox(); if (!box) throw new Error("Minute hors écran"); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await expect(minute).toHaveAttribute("aria-expanded", "true"); }
+  await expect(dialog.getByText("À l’arrivée aller").first()).toBeVisible();
+  await expect(dialog.getByText("Au départ retour")).toHaveCount(0);
+  const detailId = await minute.getAttribute("aria-controls");
+  expect(await dialog.locator(`[id="${detailId}"] li`).count()).toBeGreaterThan(0);
+  await page.screenshot({ path: `/tmp/mft-106-correspondances-${width}.png` });
+  await minute.focus(); await page.keyboard.press("Enter"); await expect(minute).toHaveAttribute("aria-expanded", "false");
+
+  await expect(dialog.getByText(/Certaines durées des deux sens manquent/)).toBeVisible();
+  await page.screenshot({ path: `/tmp/mft-106-flotte-${width}.png` });
+  await dialog.getByLabel("Temps moyen entre voiture et arrêt (minutes)").fill("4.5");
+  await dialog.getByLabel("Transfert minimal après la marche entre arrêts (minutes)").fill("2");
+  await dialog.getByLabel("Attente maximale après la marche entre arrêts (minutes)").fill("8");
+  await dialog.getByText("Durées et hypothèses détaillées").click();
+  await dialog.getByText("Renseigner les 48 tranches").click();
+  await dialog.getByLabel("Aller 08 h 00 en minutes").fill("12");
+  await dialog.getByRole("button", { name: "Enregistrer les hypothèses" }).click();
+  await expect(dialog.getByText(/Hypothèses enregistrées/)).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-fleet-v1:q")!).minimum)).toBe("9");
   await dialog.getByRole("button", { name: "Fermer" }).click();
   await page.getByRole("region", { name: "Étape 4 : répartition du trafic" }).getByRole("button", { name: "Ouvrir la répartition du trafic" }).click();
   await dialog.getByRole("button", { name: "Valider et enregistrer", exact: true }).click();
@@ -55,4 +92,47 @@ for (const width of [1440, 390]) test(`destination et reprise à ${width}px`, as
   await expect(dialog.getByRole("radio", { name: /Ligne/ }).first()).toBeChecked({ timeout: 90000 });
   await expect(dialog.getByRole("region", { name: "Correspondances" }).getByRole("checkbox").first()).toBeChecked();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-roundabout-v1:p")!).captureModes.bus)).toBe("40");
+  await dialog.getByRole("button", { name: "Valider et enregistrer la destination" }).click();
+  await dialog.getByRole("button", { name: "Étape 3 · Horaires des rotations" }).click();
+  await expect(dialog.getByLabel("Transfert minimal après la marche entre arrêts (minutes)")).toHaveValue("2");
+  await expect(dialog.getByLabel("Temps moyen entre voiture et arrêt (minutes)")).toHaveValue("4.5");
+  await expect(dialog.getByLabel("Temps de chargement et déchargement à destination (secondes)")).toHaveValue("24");
+  await dialog.getByText("Durées et hypothèses détaillées").click();
+  await dialog.getByText("Renseigner les 48 tranches").click();
+  await expect(dialog.getByLabel("Aller 08 h 00 en minutes")).toHaveValue("12");
+  await expect(dialog.getByLabel("Retour 08 h 00 en minutes")).toHaveValue("");
+  // Another tab modifies the same project while this form has unsaved changes.
+  await dialog.getByLabel("Transfert minimal après la marche entre arrêts (minutes)").fill("3");
+  const other = await page.context().newPage();
+  await other.goto("/health");
+  await other.evaluate(() => { const key = "mft-fleet-v1:p"; const study = JSON.parse(localStorage.getItem(key)!); study.minimum = "7"; localStorage.setItem(key, JSON.stringify(study)); });
+  await other.close();
+  await dialog.getByRole("button", { name: "Enregistrer les hypothèses" }).click();
+  await expect(dialog.getByText(/Étude modifiée dans un autre onglet/)).toBeVisible();
+  await expect(dialog.getByLabel("Transfert minimal après la marche entre arrêts (minutes)")).toHaveValue("3");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-fleet-v1:p")!).minimum)).toBe("7");
+  page.once("dialog", (prompt) => prompt.accept());
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+  await page.evaluate(() => localStorage.setItem("mft-destination-v1:q", localStorage.getItem("mft-destination-v1:p")!));
+  await page.getByLabel("Projet enregistré").selectOption("q");
+  await page.getByRole("region", { name: "Étape 4 : répartition du trafic" }).getByRole("button", { name: "Ouvrir la répartition du trafic" }).click();
+  await dialog.getByRole("button", { name: "Valider et enregistrer", exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: /Ligne/ }).first()).toBeChecked({ timeout: 90000 });
+  await dialog.getByRole("button", { name: "Valider et enregistrer la destination" }).click();
+  await dialog.getByRole("button", { name: "Étape 3 · Horaires des rotations" }).click();
+  await expect(dialog.getByLabel("Transfert minimal après la marche entre arrêts (minutes)")).toHaveValue("9");
+  await expect(dialog.getByLabel("Attente maximale après la marche entre arrêts (minutes)")).toHaveValue("10");
+  await dialog.getByLabel("Transfert minimal après la marche entre arrêts (minutes)").fill("4");
+  await dialog.getByRole("button", { name: "Enregistrer les hypothèses" }).click();
+  await expect(dialog.getByText(/Hypothèses enregistrées/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+  await page.getByLabel("Projet enregistré").selectOption("p");
+  await page.getByRole("region", { name: "Étape 4 : répartition du trafic" }).getByRole("button", { name: "Ouvrir la répartition du trafic" }).click();
+  await dialog.getByRole("button", { name: "Valider et enregistrer", exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: /Ligne/ }).first()).toBeChecked({ timeout: 90000 });
+  await dialog.getByRole("button", { name: "Valider et enregistrer la destination" }).click();
+  await dialog.getByRole("button", { name: "Étape 3 · Horaires des rotations" }).click();
+  await expect(dialog.getByLabel("Transfert minimal après la marche entre arrêts (minutes)")).toHaveValue("7");
+  expect(await page.evaluate(() => ["p", "q"].map((id) => JSON.parse(localStorage.getItem(`mft-roundabout-v1:${id}`)!).captureModes.bus))).toEqual(["40", "25"]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mft-fleet-v1:q")!).minimum)).toBe("4");
 });

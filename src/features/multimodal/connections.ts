@@ -71,3 +71,33 @@ export function findConnections(schedule: Schedule, date: string, route: DirectR
   });
   return { rows, incompleteCalendar };
 }
+
+/** Passages des lignes choisies aux arrêts proches, sans affectation des voyageurs. */
+export function selectedTransferDepartures(schedule: Schedule, date: string, route: DirectRoute, options: ConnectionOption[], speedKmh: number): { transfers: import("./fleet").Transfer[]; complete: boolean } {
+  const stamp = Date.parse(`${date}T00:00:00Z`);
+  if (!Number.isFinite(stamp) || !Number.isFinite(speedKmh) || speedKmh <= 0) return { transfers: [], complete: false };
+  const byTrip = new Map<string, import("./fleet").Transfer>();
+  let complete = true;
+  for (const offset of [-1, 0, 1]) {
+    const day = new Date(stamp + offset * 86400000).toISOString().slice(0, 10);
+    if (!Object.hasOwn(schedule.serviceDates, day)) { complete = false; continue; }
+    const services = new Set(schedule.serviceDates[day]);
+    for (const trip of schedule.trips) {
+      if (!services.has(trip.serviceId)) continue;
+      const option = options.find((item) => item.lineId === trip.lineId && item.variantId === trip.variantId);
+      if (!option) continue;
+      const stops = new Map(option.stops.map((stop) => [stop.id, stop]));
+      for (const stop of trip.stops.slice(0, -1)) {
+        const matched = stops.get(stop.stopId);
+        const seconds = stop.departure + offset * 86400;
+        if (!matched || seconds < 0 || seconds >= 172800) continue;
+        const walkSeconds = distanceMeters(route.to.coordinates, matched.coordinates) / (speedKmh * 1000 / 3600);
+        const candidate = { departureSeconds: seconds, walkSeconds, label: `Ligne ${option.line} vers ${option.headsign} · ${matched.name}` };
+        const key = `${day}|${trip.id}`;
+        const existing = byTrip.get(key);
+        if (!existing || candidate.walkSeconds < existing.walkSeconds) byTrip.set(key, candidate);
+      }
+    }
+  }
+  return { transfers: [...byTrip.values()].sort((a, b) => a.departureSeconds - b.departureSeconds), complete };
+}

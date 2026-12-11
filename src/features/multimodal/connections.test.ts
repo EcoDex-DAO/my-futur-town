@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Schedule, ScheduleStop, ScheduleTrip } from "../bus/shared/bus-simulation";
 import type { SibraData } from "../bus/shared/sibra";
 import { directRoutes, type DirectRoute } from "./destination-routes";
-import { connectionOptions, findConnections, groupConnectionLines } from "./connections";
+import { connectionOptions, findConnections, groupConnectionLines, selectedTransferDepartures } from "./connections";
 
 const origin = { id: "A", name: "Pôle", coordinates: [6, 45] as [number, number] };
 const station = { id: "B", name: "Gare", coordinates: [6.01, 45] as [number, number] };
@@ -49,6 +49,17 @@ describe("correspondances entre courses existantes", () => {
     const result = findConnections(data, "2026-12-04", route, option, 5);
     expect(result.rows[0].connectingDeparture).toBe(88200);
     expect(findConnections({ ...data, serviceDates: { "2026-12-04": ["s"] } }, "2026-12-04", route, option, 5).incompleteCalendar).toBe(true);
+  });
+  it("conserve les passages après minuit du service choisi et du lendemain", () => {
+    const data = schedule([
+      trip("nuit", "m", "direction", "s1", [stop("B", 86700), stop("A", 87000)]),
+      trip("lendemain", "m", "direction", "s2", [stop("B", 600), stop("A", 900)]),
+    ], { "2026-12-03": [], "2026-12-04": ["s1"], "2026-12-05": ["s2"] });
+    const result = selectedTransferDepartures(data, "2026-12-04", route, [option], 5);
+    expect(result.complete).toBe(true);
+    expect(result.transfers.map((item) => item.departureSeconds)).toEqual([86700, 87000]);
+    delete data.serviceDates["2026-12-05"];
+    expect(selectedTransferDepartures(data, "2026-12-04", route, [option], 5).complete).toBe(false);
   });
   it("ne prend ni le même bus ni une ligne ou direction différente", () => {
     const same = { ...route, lineId: "m", variantId: "direction" };

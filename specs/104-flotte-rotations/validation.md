@@ -1,0 +1,42 @@
+# Validation — issue #106
+
+Branche `EcoDex-DAO/issue-106-rotations`, basée sur `b7e8472`. Aucune publication, fusion ni modification de données distantes.
+
+## Méthode actuelle
+
+Les parts d’entrée sur deux heures sont distribuées uniformément, puis décalées du temps voiture–arrêt réglable (trois minutes par défaut). Les mouvements, taux de captation et parts modales utilisent les conventions déjà affichées par le projet. Un trajet correspond à la dernière minute compatible avec chaque passage choisi ; des départs identiques sont regroupés. Les places arrondies au supérieur supposent que tout le flux en attente prend le prochain départ, sans prétendre répartir ce flux entre lignes. Le premier départ est inconnu, faute de départ précédent. Pour une correspondance à la seconde C et une marche M, chaque départ entier D du jour est admissible si min × 60 ≤ C − 60D − aller(D) × 60 − M ≤ max × 60. On choisit le dernier D admissible, puis on regroupe les correspondances partageant D. Un aller inconnu qui pourrait changer ce choix rend la correspondance inconnue ; aucune optimisation globale n’est déduite. Pour chaque départ après le premier, les places valent le plafond de la somme des flux par minute entre le départ précédent inclus et ce départ exclu ; si un flux ou une correspondance pouvant modifier ces intervalles est inconnu, elles restent inconnues. Le cycle vaut aller(D) + 18 secondes + retour au départ après retournement. Les cycles sont des intervalles ouverts à droite : un véhicule libéré exactement au départ suivant ne compte pas deux fois. Les cycles simultanés ne comptent que les départs du jour ; la flotte totale reste inconnue faute de connaître les véhicules déjà engagés avant minuit.
+
+Les durées SIBRA sont la moyenne des courses compatibles dans chaque demi-heure de départ, pour chaque sens séparément. Les tranches sans course sont estimées par interpolation ou prolongement de la valeur connue la plus proche ; cette méthode reste à valider, notamment pour le retour suivi dans #108. Les horaires planifiés peuvent eux-mêmes être interpolés et ne mesurent pas la circulation. La provenance et le jour sont enregistrés avec les hypothèses, modifiables par projet. Le déchargement ajoute 18 secondes. Le profil de la veille est inconnu pendant le délai voiture–arrêt après minuit. Les correspondances du lendemain sont examinées si elles peuvent être atteintes par un départ du jour ; sans durées suffisantes leur résultat reste inconnu. Si le départ du retour tombe après minuit, sa durée et le cycle restent inconnus plutôt que d’utiliser sans preuve le profil du jour précédent.
+
+## Vérifications
+
+- Vitest : 300 tests réussis, dont flux, marche, zéro et inconnue, correspondances théoriques, places et cycles, durées SIBRA, passages après minuit, limites de cycle et lacunes.
+- Build Next et vérification TypeScript réussis.
+- Playwright : 2 tests réussis ; survol de deux secondes, activation tactile et clavier, parcours, données incomplètes, sauvegarde et reprise, parts modales inchangées sur 1440 et 390 px ; reprise de deux projets et conflit entre onglets vérifiés ; stockage isolé du navigateur de test et port 4173 vérifié libre, sans utiliser le port 3000.
+- Captures de contrôle : `/tmp/mft-106-flotte-1440.png` et `/tmp/mft-106-flotte-390.png`, `/tmp/mft-106-correspondances-1440.png` et `/tmp/mft-106-correspondances-390.png` (données de test isolées).
+
+## À valider et à terminer
+
+Valider la moyenne par demi-heure, le regroupement et l’hypothèse que tout le flux attend le prochain départ. Compléter les données des jours voisins avant de présenter une flotte complète ; ne pas assimiler la borne journalière à un planning ou à une estimation de flotte sur 24 heures. Les pauses de conducteur, la comparaison à la flotte et les capacités réelles ne sont pas calculées ici. Vérifier les droits applicables avant conservation de relevés Google Maps. La reprise de deux projets et la protection contre un conflit entre onglets sont vérifiées dans les parcours navigateur.
+
+## Nouvelle vue demandée par le propriétaire
+
+La destination validée ouvre un choix vers une vue dédiée aux rotations. Le tableau présente toutes les heures, les minutes et les places théoriques ; une minute activée au clavier ou au toucher, ou survolée deux secondes, affiche les passages les plus proches pour les lignes choisies à l’arrivée aller. Les passages sélectionnés sont affichés comme proximité horaire, sans présumer qu’ils constituent des correspondances valides. Une tranche inconnue reste explicitement inconnue. Les temps minimal et maximal restent appliqués après la marche entre arrêts comme dans la décision précédente : la nouvelle expression « entre deux correspondances » demande confirmation au propriétaire.
+
+Le jour est choisi automatiquement parmi les mercredis disposant des calendriers voisins, en privilégiant celui qui comporte le plus de courses prévues ; cela réduit le risque de retenir un jour férié sans garantir son caractère représentatif. Un jour déjà enregistré est préservé. Il reste visible pour la provenance, sans choix manuel.
+
+Le port 3001 est occupé par un serveur de l’espace issue-105-trajets : aucun aperçu n’y est lancé ni arrêté.
+
+## Décisions du propriétaire
+
+Le dernier départ compatible est retenu. Afficher les voyageurs théoriques par départ sans contrainte de capacité pour cette version. Le déchargement dure 18 secondes, puis le véhicule revient plein ou vide ; les voyageurs au retour seront étudiés ultérieurement. Le minimum de véhicules vise les départs calculés, sous réserve des données disponibles, notamment autour de minuit. Les vérifications ci-dessus précèdent ces derniers changements et doivent être renouvelées.
+
+## Actualisation des durées SIBRA
+
+Les durées calculées à partir des horaires sont actualisées automatiquement lorsque la sélection change, sauf si elles ont été modifiées manuellement. Les tranches sans course sont interpolées entre les moyennes connues ; aux extrémités, la moyenne la plus proche est utilisée. En absence de toute course compatible, la durée reste inconnue. Le parcours et la durée du retour sont suivis dans #108.
+
+## Reprise du 11 décembre 2026
+
+Le choix manuel du jour a été retiré du parcours de destination. Un mercredi est choisi automatiquement parmi ceux dont les calendriers voisins sont présents, en privilégiant celui qui comporte le plus de courses : dans les données actuelles, le 18 novembre est retenu plutôt que le 11 novembre férié. Une date déjà enregistrée reste inchangée et visible ; le caractère représentatif n'est pas garanti. Les dates, sélections et répartitions existantes ne sont pas effacées.
+
+Build de production et 303 tests unitaires réussis. Les deux parcours Playwright sur 1440 et 390 px réussissent avec stockage isolé : destination, ligne, rotations, interactions, reprise de deux projets et conflit entre onglets. Le navigateur contenant le projet réel n'a pas été consulté ; ses données n'ont pas été modifiées. La décision sur les périodes sans horaires retour reste suivie dans #108. La validation visuelle du propriétaire reste nécessaire.
