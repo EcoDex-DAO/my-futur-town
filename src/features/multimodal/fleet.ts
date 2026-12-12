@@ -53,6 +53,16 @@ export function stopDemandPerMinute(model: Roundabout, walkMinutes = 3): (number
 export type Transfer = { departureSeconds: number; walkSeconds: number; label: string; tripId?: string; serviceDate?: string; lineId?: string; line?: string; directionId?: string; headsign?: string; stopName?: string };
 export type FleetDeparture = { minute: number; transfers: string[]; connections: Transfer[]; seats: number | null; seatsUpperBound: number | null; cycleSeconds: number | null };
 
+/** Additional vehicles leave alongside the scheduled shuttle; unknown demand remains unknown. */
+export function capacityFleet(departures: FleetDeparture[], capacity: number | null, complete: boolean): { extras: (number | null)[]; knownExtras: number | null; inDayMinimum: number | null } {
+  if (capacity === null || !Number.isSafeInteger(capacity) || capacity <= 0 || !complete) return { extras: departures.map(() => null), knownExtras: null, inDayMinimum: null };
+  const extras = departures.map((departure) => departure.seats === null ? null : Math.max(0, Math.ceil(departure.seats / capacity) - 1));
+  const knownExtras = extras.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  if (departures.some((departure) => departure.cycleSeconds === null)) return { extras, knownExtras, inDayMinimum: null };
+  const inDayMinimum = departures.reduce((peak, departure) => Math.max(peak, departures.reduce((sum, other, index) => sum + (other === departure || (other.minute <= departure.minute && other.minute * 60 + other.cycleSeconds! > departure.minute * 60) ? 1 + (extras[index] ?? 0) : 0), 0)), 0);
+  return { extras, knownExtras, inDayMinimum };
+}
+
 /** Next reachable passage for each line, direction and stop, after walking. */
 export function nextTransfers(transfers: Transfer[], arrivalSeconds: number): Transfer[] {
   const nearest = new Map<string, Transfer>();

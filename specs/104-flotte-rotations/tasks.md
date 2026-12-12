@@ -8,3 +8,5 @@
 - [x] T006 Tester les cas incomplets, la reprise et les écrans ordinateur/mobile ; documenter les limites.
 
 T003 et T004 restent ouverts : validation métier de la méthode et données nécessaires aux cycles après minuit. Les cycles simultanés affichés sont une borne indicative dans la journée, pas une flotte complète.
+
+- [x] T007 Ajouter la capacité enregistrée par projet et calculer les renforts simultanés connus et une borne de flotte tenant compte des retours.

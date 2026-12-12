@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newRoundabout } from "./roundabout";
-import { calculateFleet, demandPerMinute, emptyTravelTimes, hourlyTransfers, nextTransfers, scheduledTravelTimes, stopDemandPerMinute } from "./fleet";
+import { capacityFleet, calculateFleet, demandPerMinute, emptyTravelTimes, hourlyTransfers, nextTransfers, scheduledTravelTimes, stopDemandPerMinute } from "./fleet";
 
 function model() {
   const data = newRoundabout();
@@ -209,5 +209,21 @@ describe("durées SIBRA", () => {
     expect(times[47]).toBe(22.5);
     delete schedule.serviceDates["2026-01-01"];
     expect(scheduledTravelTimes(schedule, "2026-01-02", route)[16]).toBe(12.5);
+  });
+});
+
+
+describe("flotte selon la capacité", () => {
+  it("ajoute les renforts simultanés et compte les retours sans doubler à la limite du cycle", () => {
+    const base = { transfers: [], connections: [], seatsUpperBound: null };
+    const departures = [
+      { ...base, minute: 10, seats: null, cycleSeconds: 600 },
+      { ...base, minute: 15, seats: 21, cycleSeconds: 300 },
+      { ...base, minute: 20, seats: 10, cycleSeconds: 300 },
+    ];
+    expect(capacityFleet(departures, 10, true)).toEqual({ extras: [null, 2, 0], knownExtras: 2, inDayMinimum: 4 });
+    expect(capacityFleet(departures, null, true).inDayMinimum).toBeNull();
+    expect(capacityFleet(departures, 10, false).knownExtras).toBeNull();
+    expect(capacityFleet([{ ...departures[0], cycleSeconds: null }], 10, true).inDayMinimum).toBeNull();
   });
 });
