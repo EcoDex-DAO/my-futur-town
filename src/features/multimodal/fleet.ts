@@ -144,8 +144,10 @@ export function calculateFleet(transfers: Transfer[], times: TravelTimes, minimu
   });
   // Half-open cycles prevent counting a vehicle twice at a shared boundary.
   const inDayConcurrent = !calendarComplete || unmatched || unknown || departures.some((d) => d.cycleSeconds === null) ? null : departures.length === 0 ? 0 : Math.max(1, ...departures.map((d) => departures.filter((other) => other.minute <= d.minute && other.minute * 60 + other.cycleSeconds! > d.minute * 60).length));
-  // The preceding day may contain vehicles still in service; no full fleet total can be inferred.
-  return { departures, unmatched, unknown, vehicles: null, inDayConcurrent };
+  // This is the peak for calculable cycles only; missing cycles and the preceding day remain unknown.
+  const knownCycles = departures.filter((departure) => departure.cycleSeconds !== null);
+  const vehicles = knownCycles.length ? Math.max(1, ...knownCycles.map((d) => knownCycles.filter((other) => other.minute <= d.minute && other.minute * 60 + other.cycleSeconds! > d.minute * 60).length)) : departures.length === 0 && calendarComplete && !unknown && !unmatched ? 0 : null;
+  return { departures, unmatched, unknown, vehicles, inDayConcurrent };
 }
 
 

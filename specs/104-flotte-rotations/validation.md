@@ -60,3 +60,5 @@ La demande ultérieure remplace le détail au survol par une fenêtre contextuel
 ## Places nécessaires et flotte du jour
 
 Le propriétaire précise que la capacité réelle des bus n'est pas saisie à ce stade. Le nombre de places nécessaires à chaque départ correspond aux voyageurs théoriques calculés pour ce départ ; il reste inconnu lorsque la demande est inconnue. Une navette théorique est comptée pour chaque départ planifié, sans supposer de capacité réelle ni ajouter de départ. Le maximum de cycles simultanés est une borne du nombre de véhicules pour la journée, calculée avec les durées aller, déchargement et retour. Les cycles engagés la veille restent inconnus : cette borne ne constitue pas une flotte complète.
+
+L'affichage des bus théoriques retient le maximum de cycles simultanés parmi ceux dont les durées sont connues, même si des correspondances ne sont pas couvertes. Le résultat est explicitement partiel si des cycles ou correspondances manquent ; sans aucun cycle calculable, il reste inconnu. Les véhicules déjà engagés la veille ne sont pas déduits.

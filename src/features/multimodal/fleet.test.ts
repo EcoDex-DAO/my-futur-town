@@ -74,7 +74,7 @@ describe("départs et cycles", () => {
     expect(result.departures[0].cycleSeconds).toBe(1518);
     expect(result.departures[0].transfers).toEqual(["A", "B"]);
     expect(result.inDayConcurrent).toBe(2);
-    expect(result.vehicles).toBeNull();
+    expect(result.vehicles).toBe(2);
   });
   it("prend en compte une correspondance après minuit sans inventer le retour du lendemain", () => {
     const times = emptyTravelTimes(); times.outbound.fill(10); times.inbound.fill(15);
@@ -90,12 +90,27 @@ describe("départs et cycles", () => {
     const result = calculateFleet(transfers, times, 0, 0, Array(1440).fill(1));
     expect(result.departures.map((d) => d.cycleSeconds)).toEqual([120, 120]);
     expect(result.inDayConcurrent).toBe(1);
-    expect(result.vehicles).toBeNull();
+    expect(result.vehicles).toBe(1);
   });
   it("compte au moins un bus pour un départ même si le cycle indiqué est nul", () => {
     const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(0);
     const result = calculateFleet([{ departureSeconds: 120, walkSeconds: 0, label: "A" }], times, 0, 0, Array(1440).fill(0), 0);
     expect(result.inDayConcurrent).toBe(1);
+  });
+  it("calcule les bus des cycles connus même si une correspondance est impossible", () => {
+    const times = emptyTravelTimes(); times.outbound.fill(10); times.inbound.fill(15);
+    const transfers = [300, 1200, 1800].map((departureSeconds) => ({ departureSeconds, walkSeconds: 0, label: "A" }));
+    const result = calculateFleet(transfers, times, 0, 0, Array(1440).fill(1));
+    expect(result.unmatched).toBe(1);
+    expect(result.vehicles).toBe(2);
+    expect(result.inDayConcurrent).toBeNull();
+  });
+  it("ne compte que les cycles aux durées complètes lorsque le retour manque", () => {
+    const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound[0] = 15;
+    const transfers = [600, 2400].map((departureSeconds) => ({ departureSeconds, walkSeconds: 0, label: "A" }));
+    const result = calculateFleet(transfers, times, 0, 0, Array(1440).fill(1));
+    expect(result.departures.map((item) => item.cycleSeconds)).toEqual([918, null]);
+    expect(result.vehicles).toBe(1);
   });
   it("choisit la durée retour après les 18 secondes de déchargement", () => {
     const times = emptyTravelTimes(); times.outbound.fill(0.8); times.inbound.fill(2);
