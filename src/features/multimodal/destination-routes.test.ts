@@ -38,6 +38,13 @@ describe("profils de trajets directs", () => {
     const result = directRoutes(reverse, reverseSchedule, "2026-11-18", to.coordinates, from.coordinates, 2, 5);
     expect(result[0].samples.slice(0, 4)).toEqual([130, 70, 10, null]);
   });
+  it("permet de proposer tous les trajets retour au lieu des trois premiers", () => {
+    const lines = Array.from({ length: 4 }, (_, index) => ({ ...network.lines[0], id: `l${index}` }));
+    const trips = lines.map((line) => ({ ...schedule.trips[0], id: line.id, lineId: line.id }));
+    const routes = directRoutes({ ...network, lines }, { ...schedule, trips }, "2026-11-18", from.coordinates, to.coordinates, 5, 5, Infinity);
+    expect(routes).toHaveLength(4);
+    expect(new Set(routes.map((route) => route.lineId)).size).toBe(4);
+  });
   it("trouve des courses directes Trésum–gare dans les données locales", () => {
     const realNetwork = JSON.parse(readFileSync("public/data/sibra.json", "utf8")) as SibraData;
     const realSchedule = JSON.parse(readFileSync("public/data/sibra-schedule.json", "utf8")) as Schedule;

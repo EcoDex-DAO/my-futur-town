@@ -159,7 +159,7 @@ describe("départs et cycles", () => {
       expect(wait).toBeGreaterThanOrEqual(180); expect(wait).toBeLessThanOrEqual(300);
     }
   });
-  it("cale les passages rares avec les fréquents tout en couvrant chaque course", () => {
+  it("regroupe les passages compatibles tout en couvrant chaque course", () => {
     const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(0);
     const frequent = Array.from({ length: 10 }, (_, index) => ({ departureSeconds: (8 * 60 + 2 + 6 * index) * 60, walkSeconds: 0, label: "Fréquente", lineId: "F", tripId: `F${index}` }));
     const rare = [5, 47].map((minute, index) => ({ departureSeconds: (8 * 60 + minute) * 60, walkSeconds: 0, label: "Rare", lineId: "R", tripId: `R${index}` }));
@@ -168,7 +168,7 @@ describe("départs et cycles", () => {
     expect(result.departures.flatMap((departure) => departure.connections)).toHaveLength(12);
     for (const id of ["R0", "R1"]) expect(result.departures.some((departure) => departure.connections.some((item) => item.tripId === id) && departure.connections.some((item) => item.lineId === "F"))).toBe(true);
   });
-  it("conserve un passage rare même sans fenêtre commune avec la ligne fréquente", () => {
+  it("conserve un passage sans fenêtre commune avec les autres", () => {
     const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(0);
     const transfers = [
       { departureSeconds: 8 * 3600, walkSeconds: 0, label: "Fréquente", lineId: "F" },

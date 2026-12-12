@@ -12,7 +12,7 @@ export function distanceMeters(a: Coordinate, b: Coordinate): number {
 }
 
 /** Profil indicatif : départ à chaque heure du jour de service, sans correspondance. */
-export function directRoutes(network: SibraData, schedule: Schedule, date: string, origin: Coordinate, destination: Coordinate, radiusMinutes: number, speedKmh: number): DirectRoute[] {
+export function directRoutes(network: SibraData, schedule: Schedule, date: string, origin: Coordinate, destination: Coordinate, radiusMinutes: number, speedKmh: number, limit = 3): DirectRoute[] {
   if (!Number.isFinite(speedKmh) || speedKmh < 1 || speedKmh > 10 || !Number.isFinite(radiusMinutes) || radiusMinutes < 2 || radiusMinutes > 5 || !Object.hasOwn(schedule.serviceDates, date)) return [];
   const services = new Set(schedule.serviceDates[date]);
   const previousDate = new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
@@ -52,5 +52,5 @@ export function directRoutes(network: SibraData, schedule: Schedule, date: strin
       }
     }
   }
-  return routes.sort((a, b) => a.mean - b.mean || a.id.localeCompare(b.id)).slice(0, 3);
+  return routes.sort((a, b) => a.mean - b.mean || a.id.localeCompare(b.id)).slice(0, limit);
 }
