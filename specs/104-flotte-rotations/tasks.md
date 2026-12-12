@@ -9,4 +9,4 @@
 
 T003 et T004 restent ouverts : validation métier de la méthode et données nécessaires aux cycles après minuit. Les cycles simultanés affichés sont une borne indicative dans la journée, pas une flotte complète.
 
-- [x] T007 Ajouter la capacité enregistrée par projet et calculer les renforts simultanés connus et une borne de flotte tenant compte des retours.
+- [x] T007 Afficher les places théoriques requises par départ et la borne de véhicules selon les cycles, sans supposer de capacité réelle.

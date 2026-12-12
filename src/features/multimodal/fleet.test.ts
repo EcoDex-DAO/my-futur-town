@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newRoundabout } from "./roundabout";
-import { capacityFleet, calculateFleet, demandPerMinute, emptyTravelTimes, hourlyTransfers, nextTransfers, scheduledTravelTimes, stopDemandPerMinute } from "./fleet";
+import { calculateFleet, demandPerMinute, emptyTravelTimes, hourlyTransfers, nextTransfers, scheduledTravelTimes, stopDemandPerMinute } from "./fleet";
 
 function model() {
   const data = newRoundabout();
@@ -91,6 +91,11 @@ describe("départs et cycles", () => {
     expect(result.departures.map((d) => d.cycleSeconds)).toEqual([120, 120]);
     expect(result.inDayConcurrent).toBe(1);
     expect(result.vehicles).toBeNull();
+  });
+  it("compte au moins un bus pour un départ même si le cycle indiqué est nul", () => {
+    const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(0);
+    const result = calculateFleet([{ departureSeconds: 120, walkSeconds: 0, label: "A" }], times, 0, 0, Array(1440).fill(0), 0);
+    expect(result.inDayConcurrent).toBe(1);
   });
   it("choisit la durée retour après les 18 secondes de déchargement", () => {
     const times = emptyTravelTimes(); times.outbound.fill(0.8); times.inbound.fill(2);
@@ -209,21 +214,5 @@ describe("durées SIBRA", () => {
     expect(times[47]).toBe(22.5);
     delete schedule.serviceDates["2026-01-01"];
     expect(scheduledTravelTimes(schedule, "2026-01-02", route)[16]).toBe(12.5);
-  });
-});
-
-
-describe("flotte selon la capacité", () => {
-  it("ajoute les renforts simultanés et compte les retours sans doubler à la limite du cycle", () => {
-    const base = { transfers: [], connections: [], seatsUpperBound: null };
-    const departures = [
-      { ...base, minute: 10, seats: null, cycleSeconds: 600 },
-      { ...base, minute: 15, seats: 21, cycleSeconds: 300 },
-      { ...base, minute: 20, seats: 10, cycleSeconds: 300 },
-    ];
-    expect(capacityFleet(departures, 10, true)).toEqual({ extras: [null, 2, 0], knownExtras: 2, inDayMinimum: 4 });
-    expect(capacityFleet(departures, null, true).inDayMinimum).toBeNull();
-    expect(capacityFleet(departures, 10, false).knownExtras).toBeNull();
-    expect(capacityFleet([{ ...departures[0], cycleSeconds: null }], 10, true).inDayMinimum).toBeNull();
   });
 });
