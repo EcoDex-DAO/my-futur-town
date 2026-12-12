@@ -50,7 +50,7 @@ export function stopDemandPerMinute(model: Roundabout, walkMinutes = 3): (number
   });
 }
 
-export type Transfer = { departureSeconds: number; walkSeconds: number; label: string; tripId?: string; serviceDate?: string };
+export type Transfer = { departureSeconds: number; walkSeconds: number; label: string; tripId?: string; serviceDate?: string; lineId?: string; line?: string; directionId?: string; headsign?: string; stopName?: string };
 export type FleetDeparture = { minute: number; transfers: string[]; connections: Transfer[]; seats: number | null; seatsUpperBound: number | null; cycleSeconds: number | null };
 
 /** Next reachable passage for each line, direction and stop, after walking. */
@@ -64,7 +64,22 @@ export function nextTransfers(transfers: Transfer[], arrivalSeconds: number): Tr
   return [...nearest.values()].sort((a, b) => a.departureSeconds - b.departureSeconds);
 }
 
-/** Greedily group compatible connections, preferring the latest minute in a tie. */
+/** Count distinct scheduled trips in the requested civil hour, by line and direction. */
+export function hourlyTransfers(transfers: Transfer[], hour: number): { line: string; direction: string; count: number }[] {
+  const groups = new Map<string, { line: string; direction: string; trips: Set<string> }>();
+  for (const [index, item] of transfers.entries()) {
+    if (item.departureSeconds < hour * 3600 || item.departureSeconds >= (hour + 1) * 3600) continue;
+    const line = item.line ?? item.label;
+    const direction = item.headsign ?? "Sens inconnu";
+    const key = JSON.stringify([item.lineId || line, item.directionId || direction]);
+    const group = groups.get(key) ?? { line, direction, trips: new Set<string>() };
+    group.trips.add(item.tripId ? `${item.serviceDate ?? ""}|${item.tripId}` : `passage:${index}`);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(({ line, direction, trips }) => ({ line, direction, count: trips.size })).sort((a, b) => a.line.localeCompare(b.line, "fr", { numeric: true }) || a.direction.localeCompare(b.direction, "fr"));
+}
+
+/** Prioritise less frequent lines per hour, then group as many other trips as possible. */
 export function calculateFleet(transfers: Transfer[], times: TravelTimes, minimum: number, maximum: number, arrivals: (number | null)[], loadingSeconds: number | null = 18, calendarComplete = true): { departures: FleetDeparture[]; unmatched: number; unknown: number; vehicles: number | null; inDayConcurrent: number | null } {
   if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || minimum < 0 || maximum < minimum || arrivals.length !== 1440) return { departures: [], unmatched: 0, unknown: transfers.length, vehicles: null, inDayConcurrent: null };
   const validTime = (n: number | null | undefined): n is number => n !== null && n !== undefined && Number.isFinite(n) && n >= 0;
@@ -92,15 +107,24 @@ export function calculateFleet(transfers: Transfer[], times: TravelTimes, minimu
     for (const minute of minutes) candidates[minute].add(index);
   }
   const byMinute = new Map<number, Transfer[]>();
-  while (true) {
-    let best = -1, count = 0;
-    for (let minute = 0; minute < candidates.length; minute++) {
-      if (candidates[minute].size >= count && candidates[minute].size > 0) { best = minute; count = candidates[minute].size; }
+  const frequency = new Map<string, number>();
+  const frequencyKey = (item: Transfer) => JSON.stringify([item.lineId || item.line || item.label, Math.floor(item.departureSeconds / 3600)]);
+  for (const transfer of considered) { const key = frequencyKey(transfer); frequency.set(key, (frequency.get(key) ?? 0) + 1); }
+  const remaining = new Set(considered.map((_, index) => index));
+  while (remaining.size) {
+    let anchor = -1;
+    for (const index of remaining) {
+      const current = considered[index], chosen = considered[anchor];
+      if (anchor < 0 || frequency.get(frequencyKey(current))! < frequency.get(frequencyKey(chosen))! ||
+          (frequency.get(frequencyKey(current)) === frequency.get(frequencyKey(chosen)) && current.departureSeconds < chosen.departureSeconds)) anchor = index;
     }
-    if (best < 0) break;
+    let best = -1, count = 0;
+    for (const minute of compatible[anchor]) {
+      if (candidates[minute].size > count || (candidates[minute].size === count && minute > best)) { best = minute; count = candidates[minute].size; }
+    }
     const covered = [...candidates[best]];
     byMinute.set(best, covered.map((index) => considered[index]));
-    for (const index of covered) for (const minute of compatible[index]) candidates[minute].delete(index);
+    for (const index of covered) { remaining.delete(index); for (const minute of compatible[index]) candidates[minute].delete(index); }
   }
   // Keep the previous latest-departure grouping if the heuristic produces more trips.
   const latest = new Map<number, Transfer[]>();

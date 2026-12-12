@@ -92,7 +92,7 @@ export function selectedTransferDepartures(schedule: Schedule, date: string, rou
         const seconds = stop.departure + offset * 86400;
         if (!matched || seconds < 0 || seconds >= 172800) continue;
         const walkSeconds = distanceMeters(route.to.coordinates, matched.coordinates) / (speedKmh * 1000 / 3600);
-        const candidate = { departureSeconds: seconds, walkSeconds, label: `Ligne ${option.line} vers ${option.headsign} · ${matched.name}`, tripId: trip.id, serviceDate: day };
+        const candidate = { departureSeconds: seconds, walkSeconds, label: `Ligne ${option.line} vers ${option.headsign} · ${matched.name}`, tripId: trip.id, serviceDate: day, lineId: option.lineId, line: option.line, directionId: trip.directionId, headsign: option.headsign, stopName: matched.name };
         const key = `${day}|${trip.id}`;
         const existing = byTrip.get(key);
         if (!existing || candidate.walkSeconds < existing.walkSeconds) byTrip.set(key, candidate);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newRoundabout } from "./roundabout";
-import { calculateFleet, demandPerMinute, emptyTravelTimes, nextTransfers, scheduledTravelTimes, stopDemandPerMinute } from "./fleet";
+import { calculateFleet, demandPerMinute, emptyTravelTimes, hourlyTransfers, nextTransfers, scheduledTravelTimes, stopDemandPerMinute } from "./fleet";
 
 function model() {
   const data = newRoundabout();
@@ -44,6 +44,13 @@ describe("demande pour la flotte", () => {
 
 
 describe("départs et cycles", () => {
+  it("compte chaque course une fois par heure, ligne et sens", () => {
+    const one = { departureSeconds: 8 * 3600 + 60, walkSeconds: 0, label: "a", line: "1", lineId: "1", directionId: "0", headsign: "Nord", tripId: "x", serviceDate: "jour" };
+    expect(hourlyTransfers([one, { ...one }, { ...one, tripId: "y" }, { ...one, tripId: "z", directionId: "1", headsign: "Sud" }, { ...one, tripId: "autre", departureSeconds: 9 * 3600 }], 8)).toEqual([
+      { line: "1", direction: "Nord", count: 2 }, { line: "1", direction: "Sud", count: 1 },
+    ]);
+    expect(hourlyTransfers([{ ...one, directionId: "" }, { ...one, tripId: "z", directionId: "", headsign: "Sud" }], 8)).toHaveLength(2);
+  });
   it("retient le prochain passage accessible après la marche, par ligne et sens", () => {
     const transfers = [
       { departureSeconds: 100, walkSeconds: 20, label: "A vers nord" },
@@ -131,6 +138,26 @@ describe("départs et cycles", () => {
       const wait = transfer.departureSeconds - departure.minute * 60 - 10 * 60 - transfer.walkSeconds;
       expect(wait).toBeGreaterThanOrEqual(180); expect(wait).toBeLessThanOrEqual(300);
     }
+  });
+  it("cale les passages rares avec les fréquents tout en couvrant chaque course", () => {
+    const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(0);
+    const frequent = Array.from({ length: 10 }, (_, index) => ({ departureSeconds: (8 * 60 + 2 + 6 * index) * 60, walkSeconds: 0, label: "Fréquente", lineId: "F", tripId: `F${index}` }));
+    const rare = [5, 47].map((minute, index) => ({ departureSeconds: (8 * 60 + minute) * 60, walkSeconds: 0, label: "Rare", lineId: "R", tripId: `R${index}` }));
+    const result = calculateFleet([...frequent, ...rare], times, 0, 3, Array(1440).fill(1));
+    expect(result.departures).toHaveLength(10);
+    expect(result.departures.flatMap((departure) => departure.connections)).toHaveLength(12);
+    for (const id of ["R0", "R1"]) expect(result.departures.some((departure) => departure.connections.some((item) => item.tripId === id) && departure.connections.some((item) => item.lineId === "F"))).toBe(true);
+  });
+  it("conserve un passage rare même sans fenêtre commune avec la ligne fréquente", () => {
+    const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(0);
+    const transfers = [
+      { departureSeconds: 8 * 3600, walkSeconds: 0, label: "Fréquente", lineId: "F" },
+      { departureSeconds: 8 * 3600 + 300, walkSeconds: 0, label: "Fréquente", lineId: "F" },
+      { departureSeconds: 8 * 3600 + 600, walkSeconds: 0, label: "Rare", lineId: "R" },
+    ];
+    const result = calculateFleet(transfers, times, 0, 0, Array(1440).fill(1));
+    expect(result.departures).toHaveLength(3);
+    expect(result.departures.flatMap((departure) => departure.connections)).toHaveLength(3);
   });
   it("ne donne aucune borne lorsque le flux de l’intervalle est inconnu", () => {
     const times = emptyTravelTimes(); times.outbound.fill(0); times.inbound.fill(2);

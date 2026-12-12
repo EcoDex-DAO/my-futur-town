@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { calculateFleet, emptyTravelTimes, nextTransfers, stopDemandPerMinute, type FleetDeparture, type Transfer, type TravelTimes } from "./fleet";
+import { calculateFleet, emptyTravelTimes, hourlyTransfers, nextTransfers, stopDemandPerMinute, type FleetDeparture, type Transfer, type TravelTimes } from "./fleet";
 import type { Roundabout } from "./roundabout";
 
 type Study = { minimum: string; maximum: string; walk?: string; loadingSeconds?: string; times: TravelTimes };
@@ -11,19 +11,38 @@ const time = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, 
 const validTimes = (values: unknown): values is (number | null)[] => Array.isArray(values) && values.length === 48 && values.every((v) => v === null || typeof v === "number" && Number.isFinite(v) && v >= 0);
 
 function RotationTimetable({ departures, transfers, times, complete }: { departures: FleetDeparture[]; transfers: Transfer[]; times: TravelTimes; complete: boolean }) {
-  const [active, setActive] = useState<number | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cancel = () => { if (timer.current !== null) clearTimeout(timer.current); timer.current = null; };
-  useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current); }, []);
-  const nearby = (seconds: number) => nextTransfers(transfers, seconds);
+  const [active, setActive] = useState<{ kind: "departure" | "hour"; value: number; left: number; top?: number; bottom?: number } | null>(null);
+  const anchor = useRef<HTMLButtonElement | null>(null);
+  const popover = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const outside = (event: PointerEvent) => { const target = event.target as Node; if (!anchor.current?.contains(target) && !popover.current?.contains(target)) setActive(null); };
+    const moveOutside = (event: PointerEvent) => { if (event.pointerType === "mouse") outside(event); };
+    const focusOutside = (event: FocusEvent) => { const target = event.target as Node; if (!anchor.current?.contains(target) && !popover.current?.contains(target)) setActive(null); };
+    const scrollOutside = (event: Event) => { if (!popover.current?.contains(event.target as Node)) setActive(null); };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setActive(null); anchor.current?.focus(); } };
+    document.addEventListener("pointerdown", outside); document.addEventListener("pointermove", moveOutside); document.addEventListener("focusin", focusOutside); document.addEventListener("scroll", scrollOutside, true); document.addEventListener("keydown", key, true);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("pointermove", moveOutside); document.removeEventListener("focusin", focusOutside); document.removeEventListener("scroll", scrollOutside, true); document.removeEventListener("keydown", key, true); };
+  }, [active]);
+  const open = (event: React.MouseEvent<HTMLButtonElement>, kind: "departure" | "hour", value: number) => {
+    if (active?.kind === kind && active.value === value) { setActive(null); return; }
+    const rect = event.currentTarget.getBoundingClientRect(); anchor.current = event.currentTarget;
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - Math.min(420, window.innerWidth - 16) - 8));
+    setActive({ kind, value, left, ...(window.innerHeight - rect.bottom >= 220 ? { top: rect.bottom } : { bottom: window.innerHeight - rect.top }) });
+  };
+  const leave = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse" && !popover.current?.contains(event.relatedTarget as Node | null)) setActive(null);
+  };
   const clock = (seconds: number) => `${seconds >= 86400 ? "lendemain " : ""}${time(Math.floor(seconds / 60) % 1440)}`;
   const detail = (departure: FleetDeparture) => {
     const duration = times.outbound[Math.floor(departure.minute / 30)];
-    if (duration === null || duration === undefined) return <p>Passages proches inconnus : durée aller absente.</p>;
+    if (duration === null || duration === undefined) return <p>Arrivée et passages proches inconnus : durée aller absente.</p>;
     const arrival = departure.minute * 60 + duration * 60;
-    return <div id={`rotation-detail-${departure.minute}`}><section><strong>Correspondances regroupées pour ce départ</strong>{departure.connections.length ? <ul>{[...departure.connections].sort((a, b) => a.departureSeconds - b.departureSeconds).map((item, index) => <li key={`${item.serviceDate ?? ""}-${item.tripId ?? index}-${item.departureSeconds}`}>{clock(item.departureSeconds)} · {item.label}{item.tripId ? ` · course ${item.tripId}` : ""}</li>)}</ul> : <p>Aucune correspondance connue.</p>}</section><p>Le numéro du véhicule physique n’est pas renseigné dans ces horaires théoriques.</p><section><strong>À l’arrivée aller : {clock(arrival)} · prochains passages</strong><p>Ces passages tiennent compte de la marche mais peuvent dépasser la fenêtre de transfert choisie.</p>{nearby(arrival).length ? <ul>{nearby(arrival).map((item) => <li key={`${item.label}-${item.departureSeconds}`}>{clock(item.departureSeconds)} · {item.label}{item.tripId ? ` · course ${item.tripId}` : ""}</li>)}</ul> : <p>Aucun passage connu.</p>}</section></div>;
+    const nearby = nextTransfers(transfers, arrival);
+    return <><h4>Départ à {time(departure.minute)}</h4><p>Arrivée théorique : <strong>{clock(arrival)}</strong><br />Passagers théoriques : <strong>{departure.seats ?? "inconnus"}</strong></p><strong>Correspondances regroupées</strong>{departure.connections.length ? <ul>{[...departure.connections].sort((a, b) => a.departureSeconds - b.departureSeconds).map((item, index) => <li key={`${item.serviceDate ?? ""}-${item.tripId ?? index}-${item.departureSeconds}`}>{clock(item.departureSeconds)} · {item.label}{item.tripId ? ` · course ${item.tripId}` : ""}</li>)}</ul> : <p>Aucune correspondance connue.</p>}<p>Identifiants de courses théoriques ; véhicules réels inconnus.</p><strong>Prochains passages par ligne et sens</strong><p>Après la marche ; ils peuvent dépasser la fenêtre choisie.</p>{nearby.length ? <ul>{nearby.map((item, index) => <li key={`${item.serviceDate ?? ""}-${item.tripId ?? index}-${item.departureSeconds}`}>{clock(item.departureSeconds)} · {item.label}{item.tripId ? ` · course ${item.tripId}` : ""}</li>)}</ul> : <p>Aucun passage connu.</p>}</>;
   };
-  const selected = departures.find((departure) => departure.minute === active);
+  const selected = active?.kind === "departure" ? departures.find((departure) => departure.minute === active.value) : undefined;
+  const hourly = active?.kind === "hour" ? hourlyTransfers(transfers, active.value) : [];
   const firstHour = departures.length ? Math.floor(departures[0].minute / 60) : 0;
   const lastHour = departures.length ? Math.floor(departures[departures.length - 1].minute / 60) : 23;
   const hours = Array.from({ length: lastHour - firstHour + 1 }, (_, index) => firstHour + index);
@@ -31,13 +50,16 @@ function RotationTimetable({ departures, transfers, times, complete }: { departu
     <div className="timetable-heading">Départs théoriques de la navette</div>
     <p>Pour chaque départ : minute · passagers théoriques. Faites défiler les heures horizontalement.</p>
     <div className="timetable-scroll" role="region" aria-label="Horaires des rotations, défilement horizontal" tabIndex={0}>
-      <table className="timetable rotation-timetable" aria-label="Horaires théoriques des rotations"><thead><tr>{hours.map((hour) => <th scope="col" key={hour}>{String(hour).padStart(2, "0")}h</th>)}</tr></thead><tbody><tr>{hours.map((hour) => {
+      <table className="timetable rotation-timetable" aria-label="Horaires théoriques des rotations"><thead><tr>{hours.map((hour) => <th scope="col" key={hour}><button type="button" aria-label={`Passages des lignes à ${String(hour).padStart(2, "0")} h`} aria-expanded={active?.kind === "hour" && active.value === hour} aria-controls={active?.kind === "hour" && active.value === hour ? "rotation-popover" : undefined} onPointerLeave={leave} onClick={(event) => open(event, "hour", hour)}>{String(hour).padStart(2, "0")}h</button></th>)}</tr></thead><tbody><tr>{hours.map((hour) => {
         const rows = departures.filter((departure) => Math.floor(departure.minute / 60) === hour);
-        return <td key={hour}>{rows.length ? rows.map((departure) => <button key={departure.minute} type="button" aria-label={`Départ ${time(departure.minute)} : ${departure.seats === null ? "nombre de passagers inconnu" : `${departure.seats} passagers théoriques`} ; passages proches`} aria-expanded={active === departure.minute} aria-controls={active === departure.minute ? `rotation-detail-${departure.minute}` : undefined} onPointerEnter={(event) => { if (event.pointerType !== "mouse") return; cancel(); timer.current = setTimeout(() => setActive(departure.minute), 2000); }} onPointerLeave={(event) => { if (event.pointerType === "mouse") cancel(); }} onClick={() => { cancel(); setActive((current) => current === departure.minute ? null : departure.minute); }}><strong>{String(departure.minute % 60).padStart(2, "0")}</strong><span> · {departure.seats ?? "?"}</span></button>) : <span>{complete ? "—" : "?"}</span>}</td>;
+        return <td key={hour}>{rows.length ? rows.map((departure) => <button key={departure.minute} type="button" aria-label={`Départ ${time(departure.minute)} : ${departure.seats === null ? "nombre de passagers inconnu" : `${departure.seats} passagers théoriques`} ; passages proches`} aria-expanded={active?.kind === "departure" && active.value === departure.minute} aria-controls={active?.kind === "departure" && active.value === departure.minute ? "rotation-popover" : undefined} onPointerLeave={leave} onClick={(event) => open(event, "departure", departure.minute)}><strong>{String(departure.minute % 60).padStart(2, "0")}</strong><span> · {departure.seats ?? "?"}</span></button>) : <span>{complete ? "—" : "?"}</span>}</td>;
       })}</tr></tbody></table>
     </div>
-    <p>? : donnée inconnue. Survolez un départ deux secondes ou activez-le au clavier ou au toucher pour voir les correspondances regroupées.</p>
-    {selected && detail(selected)}
+    <p>? : donnée inconnue. Cliquez sur une minute ou une heure pour afficher les détails ; sur mobile, touchez la cellule. Échap ferme la fenêtre.</p>
+    {active && <div id="rotation-popover" ref={popover} role="region" aria-label={active.kind === "hour" ? `Passages de ${time(active.value * 60)} à ${time((active.value + 1) * 60)}` : `Détail du départ de ${time(active.value)}`} className="rotation-popover" style={{ left: active.left, top: active.top, bottom: active.bottom }} onPointerLeave={(event) => { if (event.pointerType === "mouse" && !anchor.current?.contains(event.relatedTarget as Node | null)) setActive(null); }}>
+      {selected && detail(selected)}
+      {active.kind === "hour" && <><h4>Passages de {time(active.value * 60)} à {time((active.value + 1) * 60)}</h4><p>Navettes prévues au départ du projet : <strong>{departures.filter((item) => Math.floor(item.minute / 60) === active.value).length}</strong>.</p>{!complete && <p>Horaires incomplets : les totaux affichés peuvent être partiels.</p>}{hourly.length ? <table><thead><tr><th scope="col">Ligne</th><th scope="col">Sens</th><th scope="col">Passages</th></tr></thead><tbody>{hourly.map((item) => <tr key={`${item.line}-${item.direction}`}><td>{item.line}</td><td>{item.direction}</td><td>{item.count}</td></tr>)}</tbody></table> : <p>Aucun passage connu pour cette heure.</p>}</>}
+    </div>}
   </div>;
 }
 
@@ -100,7 +122,7 @@ export function FleetPanel({ projectId, model, transfers, calendarComplete, sugg
     <label className="project-field">Transfert minimal après la marche entre arrêts (minutes)<input type="number" min="0" step="any" value={study.minimum} onChange={(e) => setStudy({ ...study, minimum: e.target.value })} /></label>
     <label className="project-field">Attente maximale après la marche entre arrêts (minutes)<input type="number" min="0" step="any" value={study.maximum} onChange={(e) => setStudy({ ...study, maximum: e.target.value })} /></label>
     {!valid && <p>Renseignez deux valeurs positives ou nulles ; le maximum doit être au moins égal au minimum.</p>}
-    <h4>Départs et rotations</h4><p>Les départs de la navette sont étudiés pendant le jour de référence, y compris pour rejoindre une correspondance le lendemain. Les départs compatibles sont regroupés par une méthode indicative ; le nombre minimal global n’est pas garanti. Les départs du lendemain et les données de la veille ne sont pas déduits.</p>{stale && <p>Les trajets ou la date de référence ont changé depuis les durées SIBRA enregistrées : actualisez-les avant le calcul.</p>}{!calendarComplete && <p>Calendrier incomplet ou lignes de correspondance indisponibles : seuls les départs connus sont affichés. Les passagers et le nombre de bus restent inconnus.</p>}{transfers.length === 0 && <p>Aucune correspondance sélectionnée ou disponible.</p>}{!completeTimes && <p>Certaines durées des deux sens manquent ; les résultats dépendants restent inconnus.</p>}
+    <h4>Départs et rotations</h4><p>Les départs de la navette sont étudiés pendant le jour de référence, y compris pour rejoindre une correspondance le lendemain. Les passages des lignes les moins fréquentes sont traités en priorité, en regroupant les autres correspondances compatibles. Tous les passages sont recherchés ; le nombre minimal global de navettes n’est pas garanti. Les départs du lendemain et les données de la veille ne sont pas déduits.</p>{stale && <p>Les trajets ou la date de référence ont changé depuis les durées SIBRA enregistrées : actualisez-les avant le calcul.</p>}{!calendarComplete && <p>Calendrier incomplet ou lignes de correspondance indisponibles : seuls les départs connus sont affichés. Les passagers et le nombre de bus restent inconnus.</p>}{transfers.length === 0 && <p>Aucune correspondance sélectionnée ou disponible.</p>}{!completeTimes && <p>Certaines durées des deux sens manquent ; les résultats dépendants restent inconnus.</p>}
     {result && <><p>{result.departures.length} départ(s) calculé(s) ; {result.unmatched} correspondance(s) sans départ compatible pendant le jour de référence et {result.unknown} inconnue(s). Les voyageurs sont regroupés par départ sans répartition par ligne, puis arrondis à l’entier supérieur. Le premier départ est inconnu ; aucune capacité maximale n’est appliquée.</p><RotationTimetable departures={result.departures} transfers={transfers} times={study.times} complete={calendarComplete && result.unknown === 0} /><p>Minimum de bus pour les départs calculés du jour : {result.inDayConcurrent ?? "inconnu"}. Cette borne suppose des bus disponibles en début de journée ; le minimum complet reste inconnu si des véhicules sont déjà engagés avant minuit.</p></>}
     {!result && <><p role="status">Aucun horaire calculé : {!valid ? "renseignez les attentes minimale et maximale. " : ""}{!calendarComplete ? "Choisissez au moins une ligne de correspondance et vérifiez que le calendrier est disponible. " : ""}{stale ? "Actualisez les durées des trajets ci-dessous. " : ""}</p><RotationTimetable departures={[]} transfers={transfers} times={study.times} complete={false} /></>}
     <button type="button" disabled={!ready} onClick={save}>Enregistrer les hypothèses</button> {message && <p role="status">{message}</p>}
