@@ -1341,3 +1341,7 @@ main { height:calc(100dvh - 64px); min-height:0; overflow:hidden; }
 @media (max-width: 760px) {
   .sidebar.panel-multimodal:not(.panel-bus):not(.panel-layers):not(.panel-bilan) { top: 126px; }
 }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .app > header .brand > span:last-child, .app > header .location .muted { display: none; }
+  .app > header { gap: 12px; }
+}
