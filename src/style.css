@@ -1318,3 +1318,26 @@ main { height:calc(100dvh - 64px); min-height:0; overflow:hidden; }
 .roundabout-dialog table { width:100%; border-collapse:collapse; }
 .roundabout-dialog table[aria-label="Croisement usagers et destinations"] { min-width:540px; }
 .roundabout-dialog th, .roundabout-dialog td { padding:8px 10px; text-align:left; border-bottom:1px solid #d5e0d8; }
+
+/* Navigation de la carte : les libellés restent visibles sur les petits écrans. */
+.app > header { padding: 0 20px; gap: 16px; }
+.tool-nav button { border-color: transparent; font-weight: 600; }
+.tool-nav button:focus-visible, .panel-close:focus-visible { outline: 3px solid #297c5c; outline-offset: 2px; }
+.map-context { position: absolute; z-index: 2; top: 16px; left: 16px; display: grid; gap: 2px; padding: 12px 16px; border-radius: 12px; background: #fff; box-shadow: 0 4px 18px #193e3a26; color: #173b3b; pointer-events: none; }
+.map-context strong { font-size: 16px; }
+.map-context span { font-size: 12px; color: #4a665a; }
+@media (max-width: 760px) {
+  .app > header { height: 118px; padding: 8px 12px 0; align-content: center; flex-wrap: wrap; gap: 0 12px; }
+  .brand-icon { padding: 9px 10px 9px 7px; }
+  .location { margin-left: auto; }
+  .tool-nav { order: 2; width: 100%; margin: 0; justify-content: space-between; gap: 0; }
+  .tool-nav button { width: auto; height: 58px; min-height: 58px; flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 5px 2px; border-radius: 8px; font-size: 10px; }
+  .tool-nav button span { display: block; }
+  .tool-nav svg { width: 20px; height: 20px; }
+  main { height: calc(100dvh - 118px); }
+  .map-context { top: 12px; left: 12px; padding: 9px 12px; }
+  .sidebar.panel-bus, .sidebar.panel-layers, .sidebar.panel-bilan { top: 126px; }
+}
+@media (max-width: 760px) {
+  .sidebar.panel-multimodal:not(.panel-bus):not(.panel-layers):not(.panel-bilan) { top: 126px; }
+}
